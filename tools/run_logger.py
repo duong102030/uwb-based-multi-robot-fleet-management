@@ -1,0 +1,59 @@
+import csv,json,math,platform
+from importlib.metadata import version
+from pathlib import Path
+from adapters.geometry import clearance
+class RunLogger:
+    def __init__(self,out,world,config,scenario,manifest):
+        self.out=Path(out);self.out.mkdir(parents=True,exist_ok=False);self.world=world;self.c=config
+        self.events=(self.out/'events.jsonl').open('w');self.telemetry=(self.out/'telemetry.csv').open('w',newline='')
+        self.writer=csv.DictWriter(self.telemetry,fieldnames=['time_s','robot_id','task_id','state','safety_stop','gt_x','gt_y','gt_yaw','est_x','est_y','measurement_s','receipt_s','source','yaw_source','valid','uncertainty_m','vx','vy','wz','clearance_m','aligned_error_m'])
+        self.writer.writeheader();self.min_clearance=float('inf');self.collisions=0;self.contacts=set();self.native_contacts=set();self.native_collisions=0;self.violations=0;self.errors=[];self.samples=set();self.violation_contacts=set();self.event_counts={}
+        (self.out/'manifest.json').write_text(json.dumps({'scenario':scenario,'warehouse':world,'robots':config,'software':manifest,'python':platform.python_version(),'dependencies':{name:version(name) for name in ['coppeliasim-zmqremoteapi-client','pyzmq','cbor2','numpy']}},indent=2))
+    def event(self,now,kind,robot,**payload):
+        self.events.write(json.dumps({'timestamp_sim_s':round(now,6),'type':kind,'robot_id':robot,**payload})+'\n')
+        self.events.flush()
+        self.event_counts[kind]=self.event_counts.get(kind,0)+1
+    def observe(self,now,truth,fleet,commands,obstacle,native_contacts=()):
+        # Pair/body checks are independent of estimated localization and traffic decisions.
+        radius=self.c['radius_m'];contacts=set();violations=set()
+        ids=list(truth)
+        for i,r in enumerate(ids):
+            p=truth[r];a=fleet.agents[r];est=fleet.poses[r]
+            d=clearance(p,radius,self.world,[q for rid,q in truth.items() if rid!=r],obstacle);self.min_clearance=min(self.min_clearance,d)
+            for rack in self.world['racks']:
+                from robot.safety_controller import circle_rect_clearance
+                if circle_rect_clearance(*p[:2],radius,rack)<0:contacts.add((r,rack['id']))
+            if 9-abs(p[0])-radius<0 or 6-abs(p[1])-radius<0:contacts.add((r,'wall'))
+            if obstacle and math.hypot(p[0]-obstacle['x'],p[1]-obstacle['y'])<radius+obstacle['radius_m']:contacts.add((r,'obstacle'))
+            for other in ids[i+1:]:
+                q=truth[other]
+                if math.hypot(p[0]-q[0],p[1]-q[1])<2*radius:contacts.add((r,other))
+            for z,v in self.world['zones'].items():
+                if abs(p[0]-v['x'])<v['half_size']+radius and abs(p[1]-v['y'])<v['half_size']+radius:
+                    reservation=fleet.traffic.table.resources.get('zone:'+z)
+                    if not reservation or reservation.owner!=r:violations.add((r,z))
+            error=None
+            key=(r,est.measured_s)
+            if est.truth_x is not None:
+                error=math.hypot(est.x-est.truth_x,est.y-est.truth_y)
+                if key not in self.samples:self.samples.add(key);self.errors.append(error)
+            cmd=commands[r]
+            self.writer.writerow(dict(zip(self.writer.fieldnames,[round(now,6),r,a.status.task_id,a.status.state,a.status.safety_stop,*p,est.x,est.y,est.measured_s,est.received_s,est.source,'simulator',est.valid,est.uncertainty_m,*cmd,d,error])))
+        native=set(tuple(p) for p in native_contacts)
+        for pair in native-self.native_contacts:self.native_collisions+=1;self.event(now,'NATIVE_COLLISION',pair[0],other=pair[1])
+        self.native_contacts=native
+        for pair in contacts-self.contacts:self.collisions+=1;self.event(now,'COLLISION',pair[0],other=pair[1])
+        for pair in violations-self.violation_contacts:self.violations+=1;self.event(now,'RESERVATION_VIOLATION',pair[0],resource=pair[1])
+        self.contacts=contacts;self.violation_contacts=violations
+    def finish(self,fleet,duration,expected_fault=False):
+        completed=len(fleet.completed);total=len(fleet.s['tasks'])
+        safe=self.collisions==0 and self.native_collisions==0 and self.violations==0
+        faults=[r for r,a in fleet.agents.items() if a.status.state=='FAULT']
+        fault_ok=bool(faults) and any(v.state=='BLOCKED' for v in fleet.traffic.table.resources.values())
+        accepted=safe and (fault_ok if expected_fault else completed==total)
+        metrics={'accepted':accepted,'tasks_total':total,'tasks_completed':completed,'task_success_rate':completed/total if total else 1,'duration_sim_s':duration,'throughput_tasks_per_hour':completed/max(duration,1e-9)*3600,'collision_count':self.collisions,'native_collision_count':self.native_collisions,'reservation_violations':self.violations,'minimum_clearance_m':None if math.isinf(self.min_clearance) else self.min_clearance,'localization_rmse_m':math.sqrt(sum(e*e for e in self.errors)/len(self.errors)) if self.errors else None,'max_reservation_wait_s':fleet.traffic.max_wait,'faults':faults,'blocked_resources':sum(v.state=='BLOCKED' for v in fleet.traffic.table.resources.values()),'event_counts':self.event_counts}
+        self.events.close();self.telemetry.close()
+        (self.out/'metrics.json').write_text(json.dumps(metrics,indent=2)+'\n')
+        with (self.out/'tasks.csv').open('w',newline='') as f:
+            fields=['task_id','robot_id','assigned_s','completed_s','duration_s','waiting_s'];w=csv.DictWriter(f,fieldnames=fields);w.writeheader();w.writerows(fleet.completed)
+        return metrics

@@ -1,0 +1,47 @@
+{
+  "duration_s": 10,
+  "seed": 42,
+  "robots": 3,
+  "localization": {
+    "mode": "L1",
+    "sigma_m": 0.6,
+    "delay_s": 0.1,
+    "dropout": 0.03,
+    "update_s": 0.1,
+    "max_uncertainty_m": 0.25
+  },
+  "transport": {
+    "delay_s": 0,
+    "loss": 0,
+    "duplicate": 0
+  },
+  "tasks": [
+    {
+      "id": "T01",
+      "robot": "AMR_01",
+      "stops": [
+        "Pickup_A",
+        "Drop_A"
+      ]
+    },
+    {
+      "id": "T02",
+      "robot": "AMR_02",
+      "stops": [
+        "Pickup_B",
+        "Drop_B"
+      ]
+    },
+    {
+      "id": "T03",
+      "robot": "AMR_03",
+      "stops": [
+        "Station_C",
+        "Drop_A"
+      ]
+    }
+  ],
+  "service_s": 1,
+  "name": "tc06_uwb_bad",
+  "expected_fault": true
+}

@@ -1,0 +1,28 @@
+{
+  "accepted": true,
+  "tasks_total": 3,
+  "tasks_completed": 3,
+  "task_success_rate": 1.0,
+  "duration_sim_s": 184.4500000000077,
+  "throughput_tasks_per_hour": 58.55245323935781,
+  "collision_count": 0,
+  "native_collision_count": 0,
+  "reservation_violations": 0,
+  "minimum_clearance_m": 0.09105364163944585,
+  "localization_rmse_m": 0.0,
+  "max_reservation_wait_s": 122.89999999999515,
+  "faults": [],
+  "blocked_resources": 0,
+  "event_counts": {
+    "TASK_ASSIGN": 3,
+    "RESERVE_REQUEST": 3,
+    "RESERVE_GRANT": 5,
+    "RESERVE_WAIT": 2,
+    "ENTER": 7,
+    "EXIT": 7,
+    "RELEASE": 3,
+    "TASK_COMPLETED": 3,
+    "SAFETY_STOP": 3,
+    "SAFETY_RESUME": 3
+  }
+}

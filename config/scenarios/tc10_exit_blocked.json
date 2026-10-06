@@ -1,0 +1,48 @@
+{
+  "duration_s": 300,
+  "seed": 42,
+  "robots": 3,
+  "localization": {
+    "mode": "L0"
+  },
+  "transport": {
+    "delay_s": 0,
+    "loss": 0,
+    "duplicate": 0
+  },
+  "tasks": [
+    {
+      "id": "T01",
+      "robot": "AMR_01",
+      "stops": [
+        "Pickup_A",
+        "Drop_A"
+      ]
+    },
+    {
+      "id": "T02",
+      "robot": "AMR_02",
+      "stops": [
+        "Pickup_B",
+        "Drop_B"
+      ]
+    },
+    {
+      "id": "T03",
+      "robot": "AMR_03",
+      "stops": [
+        "Station_C",
+        "Drop_A"
+      ]
+    }
+  ],
+  "service_s": 1,
+  "name": "tc10_exit_blocked",
+  "obstacle": {
+    "start_s": 0,
+    "end_s": 30,
+    "x": 2,
+    "y": 0,
+    "radius_m": 0.35
+  }
+}

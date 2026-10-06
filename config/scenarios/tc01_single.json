@@ -1,0 +1,25 @@
+{
+  "duration_s": 300,
+  "seed": 42,
+  "robots": 1,
+  "localization": {
+    "mode": "L0"
+  },
+  "transport": {
+    "delay_s": 0,
+    "loss": 0,
+    "duplicate": 0
+  },
+  "tasks": [
+    {
+      "id": "T01",
+      "robot": "AMR_01",
+      "stops": [
+        "Pickup_A",
+        "Drop_A"
+      ]
+    }
+  ],
+  "service_s": 1,
+  "name": "tc01_single"
+}

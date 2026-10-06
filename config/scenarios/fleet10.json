@@ -1,0 +1,97 @@
+{
+  "duration_s": 1100,
+  "seed": 42,
+  "robots": 10,
+  "localization": {
+    "mode": "L0"
+  },
+  "transport": {
+    "delay_s": 0,
+    "loss": 0,
+    "duplicate": 0
+  },
+  "tasks": [
+    {
+      "id": "T01",
+      "robot": "AMR_01",
+      "stops": [
+        "Pickup_A",
+        "Drop_B"
+      ]
+    },
+    {
+      "id": "T02",
+      "robot": "AMR_02",
+      "stops": [
+        "Pickup_A",
+        "Drop_B"
+      ]
+    },
+    {
+      "id": "T03",
+      "robot": "AMR_03",
+      "stops": [
+        "Pickup_A",
+        "Drop_B"
+      ]
+    },
+    {
+      "id": "T04",
+      "robot": "AMR_04",
+      "stops": [
+        "Pickup_A",
+        "Drop_B"
+      ]
+    },
+    {
+      "id": "T05",
+      "robot": "AMR_05",
+      "stops": [
+        "Pickup_A",
+        "Drop_B"
+      ]
+    },
+    {
+      "id": "T06",
+      "robot": "AMR_06",
+      "stops": [
+        "Pickup_A",
+        "Drop_B"
+      ]
+    },
+    {
+      "id": "T07",
+      "robot": "AMR_07",
+      "stops": [
+        "Pickup_A",
+        "Drop_B"
+      ]
+    },
+    {
+      "id": "T08",
+      "robot": "AMR_08",
+      "stops": [
+        "Pickup_A",
+        "Drop_B"
+      ]
+    },
+    {
+      "id": "T09",
+      "robot": "AMR_09",
+      "stops": [
+        "Pickup_A",
+        "Drop_B"
+      ]
+    },
+    {
+      "id": "T10",
+      "robot": "AMR_10",
+      "stops": [
+        "Pickup_A",
+        "Drop_B"
+      ]
+    }
+  ],
+  "service_s": 1,
+  "name": "fleet10"
+}

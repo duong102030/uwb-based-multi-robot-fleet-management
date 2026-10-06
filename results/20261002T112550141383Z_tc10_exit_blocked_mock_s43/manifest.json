@@ -1,0 +1,393 @@
+{
+  "scenario": {
+    "duration_s": 300,
+    "seed": 43,
+    "robots": 3,
+    "localization": {
+      "mode": "L0"
+    },
+    "transport": {
+      "delay_s": 0,
+      "loss": 0,
+      "duplicate": 0
+    },
+    "tasks": [
+      {
+        "id": "T01",
+        "robot": "AMR_01",
+        "stops": [
+          "Pickup_A",
+          "Drop_A"
+        ]
+      },
+      {
+        "id": "T02",
+        "robot": "AMR_02",
+        "stops": [
+          "Pickup_B",
+          "Drop_B"
+        ]
+      },
+      {
+        "id": "T03",
+        "robot": "AMR_03",
+        "stops": [
+          "Station_C",
+          "Drop_A"
+        ]
+      }
+    ],
+    "service_s": 1,
+    "name": "tc10_exit_blocked",
+    "obstacle": {
+      "start_s": 0,
+      "end_s": 30,
+      "x": 2,
+      "y": 0,
+      "radius_m": 0.35
+    }
+  },
+  "warehouse": {
+    "size": [
+      18,
+      12
+    ],
+    "nodes": {
+      "NW": {
+        "x": -7,
+        "y": 4.5,
+        "type": "junction"
+      },
+      "NC": {
+        "x": 0,
+        "y": 4.5,
+        "type": "junction",
+        "station": "Pickup_B"
+      },
+      "NE": {
+        "x": 7,
+        "y": 4.5,
+        "type": "junction"
+      },
+      "MW": {
+        "x": -7,
+        "y": 0,
+        "type": "junction",
+        "station": "Pickup_A"
+      },
+      "MC": {
+        "x": 0,
+        "y": 0,
+        "type": "junction"
+      },
+      "ME": {
+        "x": 7,
+        "y": 0,
+        "type": "junction",
+        "station": "Drop_A"
+      },
+      "SW": {
+        "x": -7,
+        "y": -4.5,
+        "type": "junction",
+        "station": "Station_C"
+      },
+      "SC": {
+        "x": 0,
+        "y": -4.5,
+        "type": "junction"
+      },
+      "SE": {
+        "x": 7,
+        "y": -4.5,
+        "type": "junction",
+        "station": "Drop_B"
+      },
+      "Home_01": {
+        "x": -8.1,
+        "y": 0,
+        "type": "parking"
+      },
+      "Home_02": {
+        "x": 0,
+        "y": 5.5,
+        "type": "parking"
+      },
+      "Home_03": {
+        "x": 7,
+        "y": -5.5,
+        "type": "parking"
+      },
+      "Home_04": {
+        "x": -7,
+        "y": 5.5,
+        "type": "parking"
+      },
+      "Home_05": {
+        "x": 7,
+        "y": 5.5,
+        "type": "parking"
+      },
+      "Home_06": {
+        "x": -7,
+        "y": -5.5,
+        "type": "parking"
+      },
+      "Home_07": {
+        "x": 8.1,
+        "y": 0,
+        "type": "parking"
+      },
+      "Home_08": {
+        "x": -3.5,
+        "y": -5.5,
+        "type": "parking"
+      },
+      "Home_09": {
+        "x": -3.5,
+        "y": 5.5,
+        "type": "parking"
+      },
+      "Home_10": {
+        "x": 3.5,
+        "y": 5.5,
+        "type": "parking"
+      }
+    },
+    "edges": [
+      {
+        "from": "NW",
+        "to": "NC",
+        "speed_limit_mps": 0.65
+      },
+      {
+        "from": "NC",
+        "to": "NE",
+        "speed_limit_mps": 0.65
+      },
+      {
+        "from": "MW",
+        "to": "MC",
+        "speed_limit_mps": 0.65
+      },
+      {
+        "from": "MC",
+        "to": "ME",
+        "speed_limit_mps": 0.65
+      },
+      {
+        "from": "SW",
+        "to": "SC",
+        "speed_limit_mps": 0.65
+      },
+      {
+        "from": "SC",
+        "to": "SE",
+        "speed_limit_mps": 0.65
+      },
+      {
+        "from": "NW",
+        "to": "MW",
+        "speed_limit_mps": 0.65
+      },
+      {
+        "from": "MW",
+        "to": "SW",
+        "speed_limit_mps": 0.65
+      },
+      {
+        "from": "NC",
+        "to": "MC",
+        "speed_limit_mps": 0.65
+      },
+      {
+        "from": "MC",
+        "to": "SC",
+        "speed_limit_mps": 0.65
+      },
+      {
+        "from": "NE",
+        "to": "ME",
+        "speed_limit_mps": 0.65
+      },
+      {
+        "from": "ME",
+        "to": "SE",
+        "speed_limit_mps": 0.65
+      },
+      {
+        "from": "Home_01",
+        "to": "MW",
+        "speed_limit_mps": 0.4
+      },
+      {
+        "from": "Home_02",
+        "to": "NC",
+        "speed_limit_mps": 0.4
+      },
+      {
+        "from": "Home_03",
+        "to": "SE",
+        "speed_limit_mps": 0.4
+      },
+      {
+        "from": "Home_04",
+        "to": "NW",
+        "speed_limit_mps": 0.4
+      },
+      {
+        "from": "Home_05",
+        "to": "NE",
+        "speed_limit_mps": 0.4
+      },
+      {
+        "from": "Home_06",
+        "to": "SW",
+        "speed_limit_mps": 0.4
+      },
+      {
+        "from": "Home_07",
+        "to": "ME",
+        "speed_limit_mps": 0.4
+      },
+      {
+        "from": "Home_08",
+        "to": "SW",
+        "speed_limit_mps": 0.4
+      },
+      {
+        "from": "Home_09",
+        "to": "NW",
+        "speed_limit_mps": 0.4
+      },
+      {
+        "from": "Home_10",
+        "to": "NE",
+        "speed_limit_mps": 0.4
+      }
+    ],
+    "stations": {
+      "Pickup_B": "NC",
+      "Pickup_A": "MW",
+      "Drop_A": "ME",
+      "Station_C": "SW",
+      "Drop_B": "SE"
+    },
+    "zones": {
+      "X1": {
+        "node": "MC",
+        "x": 0,
+        "y": 0,
+        "half_size": 1
+      },
+      "X2": {
+        "node": "SC",
+        "x": 0,
+        "y": -4.5,
+        "half_size": 1
+      }
+    },
+    "racks": [
+      {
+        "id": "Rack_A",
+        "x": -3.5,
+        "y": 2.25,
+        "size": [
+          4,
+          1.2,
+          2
+        ]
+      },
+      {
+        "id": "Rack_B",
+        "x": 3.5,
+        "y": 2.25,
+        "size": [
+          4,
+          1.2,
+          2
+        ]
+      },
+      {
+        "id": "Rack_C",
+        "x": -3.5,
+        "y": -2.25,
+        "size": [
+          4,
+          1.2,
+          2
+        ]
+      },
+      {
+        "id": "Rack_D",
+        "x": 3.5,
+        "y": -2.25,
+        "size": [
+          4,
+          1.2,
+          2
+        ]
+      }
+    ],
+    "anchors": [
+      [
+        -8.5,
+        -5.5,
+        2.8
+      ],
+      [
+        8.5,
+        -5.5,
+        2.8
+      ],
+      [
+        8.5,
+        5.5,
+        2.8
+      ],
+      [
+        -8.5,
+        5.5,
+        2.8
+      ]
+    ],
+    "homes": [
+      "Home_01",
+      "Home_02",
+      "Home_03",
+      "Home_04",
+      "Home_05",
+      "Home_06",
+      "Home_07",
+      "Home_08",
+      "Home_09",
+      "Home_10"
+    ]
+  },
+  "robots": {
+    "count": 3,
+    "footprint": [
+      0.6,
+      0.5
+    ],
+    "radius_m": 0.4,
+    "tag_height_m": 0.36,
+    "max_speed_mps": 0.65,
+    "acceleration_mps2": 0.8,
+    "arrival_tolerance_m": 0.12,
+    "safety_margin_m": 0.18,
+    "localization_timeout_s": 0.65,
+    "heartbeat_timeout_s": 0.7,
+    "command_timeout_s": 0.3,
+    "wheel_radius_m": 0.075,
+    "half_length_m": 0.23,
+    "half_width_m": 0.22,
+    "dt_s": 0.05
+  },
+  "software": {
+    "backend": "mock",
+    "motion": "kinematic",
+    "dt_s": 0.05
+  },
+  "python": "3.12.3"
+}

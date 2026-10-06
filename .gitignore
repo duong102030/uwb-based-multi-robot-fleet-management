@@ -1,0 +1,50 @@
+# Python environments and generated caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+build/
+dist/
+*.egg-info/
+
+# Local credentials and machine-specific configuration
+.env
+.env.*
+!.env.example
+/.aws/
+/.codex/
+/.agents/
+
+# Editor and operating-system artifacts
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Crash dumps and runtime logs
+core
+core.[0-9]*
+*.log
+
+# Keep compact validation evidence; exclude bulk simulation output.
+# Root JSON/XML reports and per-run manifests, metrics, task summaries remain.
+/results/*
+!/results/*.json
+!/results/*.xml
+!/results/*/
+/results/*/*
+!/results/*/manifest.json
+!/results/*/metrics.json
+!/results/*/tasks.csv
+
+# Scene/model assets are required and intentionally tracked:
+# simulation/warehouse.ttt, simulation/models/*.ttm

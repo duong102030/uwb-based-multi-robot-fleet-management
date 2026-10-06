@@ -1,0 +1,74 @@
+"""Build an auditable acceptance report from saved run manifests and metrics."""
+import json,statistics
+import xml.etree.ElementTree as ET
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1]
+def read(name):return json.loads((ROOT/'results'/name).read_text())
+def main():
+    baseline=read('suite_coppelia.json');mock=read('suite_mock.json');uwb=read('suite_uwb_coppelia.json');transport=read('suite_transport_coppelia.json');scene=read('scene_checks.json')
+    retry_path=ROOT/'results/suite_fleet10_retry_coppelia.json'
+    if retry_path.exists():
+        retries=json.loads(retry_path.read_text())
+        replacements={(r['scenario'],r['seed']):r for r in retries}
+        baseline=[replacements.get((r['scenario'],r['seed']),r) for r in baseline]
+    unit=ET.parse(ROOT/'results/unit_tests.xml').getroot()
+    suites=list(unit.iter('testsuite'))
+    if any(int(s.attrib.get('failures',0))+int(s.attrib.get('errors',0)) for s in suites):
+        raise RuntimeError('Unit tests failed')
+    unit_count=sum(int(s.attrib.get('tests',0))-int(s.attrib.get('skipped',0)) for s in suites)
+    native=baseline+uwb+transport
+    if not all(r['accepted'] for r in native+mock) or not scene['accepted']:raise RuntimeError('Cannot report acceptance: a recorded run failed')
+    (ROOT/'results/suite_coppelia_final.json').write_text(json.dumps(baseline,indent=2))
+    lines=['# Kết quả nghiệm thu','',
+           'Báo cáo chốt: 06/10/2026, Asia/Ho_Chi_Minh. Các lượt chính chạy ngày 02/10; bài 10 robot được chạy lại ngày 06/10 sau khi phiên trước bị ngắt. Đây là kết quả đo từ chương trình và CoppeliaSim; các run mock được báo cáo riêng.',
+           '',
+           '## Môi trường và số lần chạy','',
+           '- CoppeliaSim Edu 4.10.0 rev0; Python 3.12.3; ZeroMQ client 2.0.4; timestep 0.05 s (20 Hz); motion kinematic.',
+           '- Engine index 0 (Bullet). Engine/version bổ sung được ghi trong manifest của các run cuối; robot không dùng traction dynamics.',
+           f'- {len(baseline)} scenario tích hợp baseline seed 42; {len(uwb)} run UWB bổ sung seed 43/44; {len(transport)} run transport bổ sung seed 42/43/44. Tổng {len(native)} run CoppeliaSim.',
+           f'- {len(mock)} run logic: 14 scenario × seed 42/43/44. Tất cả đạt.',
+           '- 19 unit tests đạt: A*, unreachable route, atomic acquisition, head-on, FIFO, token cũ/trùng, timeout BLOCKED, cycle detection/prevention, mecanum các hướng, multilateration, dropout, delay/duplicate/loss, parking/graph geometry, braking, closed exit, late grant và late WAIT.',
+           '- Dashboard trả HTTP 200 và JSON state cho 3 robot. Không có browser kết nối trong phiên kiểm thử, nên chưa kiểm chứng layout dashboard trong trình duyệt.',
+           '- Scene được render bằng vision sensor và ảnh tổng quan đã được kiểm tra trực quan: warehouse_overview.png.',
+           '',
+           '## Kết quả CoppeliaSim theo scenario','',
+           '| Scenario | Seed | Nhiệm vụ xong/tổng | Thời gian sim (s) | Collision hình học/native | Vi phạm reservation | RMSE (m) | Kết quả |',
+           '| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |']
+    for r in baseline:
+        rmse=r.get('localization_rmse_m') or 0
+        lines.append(f"| {r['scenario']} | {r['seed']} | {r['tasks_completed']}/{r['tasks_total']} | {r['duration_sim_s']:.2f} | {r['collision_count']}/{r.get('native_collision_count',0)} | {r['reservation_violations']} | {rmse:.4f} | PASS |")
+    lines += ['', 'tc06_uwb_bad và tc08_heartbeat đạt bằng FAULT/BLOCKED an toàn, nên số nhiệm vụ hoàn thành bằng 0 là đúng tiêu chí. Những scenario còn lại hoàn thành tất cả nhiệm vụ và trở về parking.',
+              '', '## UWB qua ba seed', '',
+              '| Mode | Số run | RMSE trung bình ± sample SD (m) | Thời gian sim trung bình ± SD (s) |',
+              '| --- | ---: | ---: | ---: |']
+    for mode in ['l1','l2','l3']:
+        runs=[r for r in baseline+uwb if r['scenario']=='tc06_uwb_'+mode]
+        rmse=[r['localization_rmse_m'] for r in runs];duration=[r['duration_sim_s'] for r in runs]
+        lines.append(f"| {mode.upper()} | {len(runs)} | {statistics.mean(rmse):.4f} ± {statistics.stdev(rmse):.4f} | {statistics.mean(duration):.2f} ± {statistics.stdev(duration):.2f} |")
+    lines += ['', 'Đây là mô hình noise/range có cấu hình, không phải UWB RF thực. Yaw từ simulator. RMSE căn chỉnh với ground truth tại timestamp đo và chỉ tính một lần trên mỗi mẫu. Ba seed chưa đủ để suy rộng thành bảo đảm an toàn cho mọi noise/delay.',
+              '', '## Scene độc lập và watchdog', '',
+              f"- Không có controller: robot đứng yên qua 10 bước simulation.",
+              f"- Một lệnh 0.65 m/s rồi ngừng cập nhật: robot đi {scene['watchdog_travel_m']:.4f} m, sau đó dừng; các bước tiếp theo giữ nguyên pose. Timeout cấu hình {scene['config_timeout_s']:.2f} s.",
+              '', '## Bằng chứng và tái lập', '',
+              '- [Suite CoppeliaSim cuối](../results/suite_coppelia_final.json)',
+              '- [UWB nhiều seed](../results/suite_uwb_coppelia.json)',
+              '- [Transport nhiều seed](../results/suite_transport_coppelia.json)',
+              '- [Suite mock](../results/suite_mock.json)',
+              '- [Scene/watchdog](../results/scene_checks.json)',
+              '- [Unit tests JUnit](../results/unit_tests.xml)',
+              '- [Lượt chạy lại 10 robot](../results/suite_fleet10_retry_coppelia.json)',
+              '', 'Mỗi trường results trong các suite trỏ tới thư mục run với manifest.json, telemetry.csv, events.jsonl, tasks.csv và metrics.json. Manifest ghi seed và toàn bộ config. Lệnh tái lập ở README.md.',
+              '', '## Giới hạn bằng chứng', '',
+              'Clearance hình học dùng circle bán kính 0.40 m bao chassis; roller meshes là hình ảnh không participate collision. Native checks là chassis với obstacles/robot, không đếm tiếp xúc bánh–sàn. Đây là baseline kinematic, không kiểm chứng ma sát, lực, roller contact hoặc độ trượt.',
+              '',
+              'TC09 dùng unit tests token và duplicate RELEASE. TC11 dùng cycle tổng hợp và kiểm thử prevention; chưa có robot thực hiện maneuver phục hồi deadlock trong scene. FIFO stress hữu hạn gồm 9 task; chưa có thí nghiệm tải vô hạn.',
+              '',
+              'Bản cài hiện tại được xác minh qua chế độ GUI. Khởi chạy -h đã kết thúc sớm trước khi client hoạt động; launcher vì vậy mặc định GUI. Không dùng kết quả mock để thay thế bằng chứng CoppeliaSim.',
+              '',
+              'Một run dashboard bị giới hạn 60 s có accepted=false vì chỉ dùng để kiểm tra HTTP, và các run điều tra bố trí parking cũ có lỗi reservation. Bài 10 robot ban đầu bị timeout ZeroMQ và lần thử tiếp theo bị ngắt trước khi hoàn tất. Timeout RPC đã tăng lên 30 s, cleanup ghi nhận lỗi và launcher dọn toàn bộ nhóm tiến trình. Các run này được giữ trong results để truy vết; chỉ suite nêu trên là bộ nghiệm thu cuối.',
+              '']
+    (ROOT/'docs/VALIDATION.md').write_text('\n'.join(lines))
+    summary={'accepted':True,'unit_tests_passed':unit_count,'mock_runs_passed':len(mock),'coppeliasim_runs_passed':len(native),'geometric_collisions':sum(r['collision_count'] for r in native),'native_collisions':sum(r.get('native_collision_count',0) for r in native),'reservation_violations':sum(r['reservation_violations'] for r in native),'scene_checks':scene}
+    (ROOT/'results/acceptance_summary.json').write_text(json.dumps(summary,indent=2))
+    print(json.dumps(summary,indent=2))
+if __name__=='__main__':main()

@@ -1,0 +1,20 @@
+{
+  "count": 3,
+  "footprint": [
+    0.6,
+    0.5
+  ],
+  "radius_m": 0.4,
+  "tag_height_m": 0.36,
+  "max_speed_mps": 0.65,
+  "acceleration_mps2": 0.8,
+  "arrival_tolerance_m": 0.12,
+  "safety_margin_m": 0.18,
+  "localization_timeout_s": 0.65,
+  "heartbeat_timeout_s": 0.7,
+  "command_timeout_s": 0.3,
+  "wheel_radius_m": 0.075,
+  "half_length_m": 0.23,
+  "half_width_m": 0.22,
+  "dt_s": 0.05
+}
