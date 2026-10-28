@@ -11,6 +11,7 @@ def main():
     try:
         with socket.create_connection(('127.0.0.1',a.port),timeout=.2):raise RuntimeError(f'Port {a.port} already in use; use a separate port')
     except (ConnectionRefusedError,TimeoutError):pass
+    (ROOT/'results').mkdir(exist_ok=True)
     with (ROOT/f'results/simulator_{a.port}.log').open('w') as log:
         env=os.environ.copy();env['PATH']=str(ROOT/'.venv/bin')+os.pathsep+env['PATH']
         proc=subprocess.Popen([str(Path(a.sim_dir)/'coppeliaSim.sh'),f'-GzmqRemoteApi.rpcPort={a.port}',f'-GdefaultPython={sys.executable}','-GpreferredSandboxLang=lua','-GzmqRemoteApi.verbose=0'],cwd=a.sim_dir,env=env,stdout=log,stderr=subprocess.STDOUT,start_new_session=True)

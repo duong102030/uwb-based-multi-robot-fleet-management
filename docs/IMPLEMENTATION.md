@@ -1,5 +1,7 @@
 # Phạm vi triển khai và quyết định kỹ thuật
 
+**Cập nhật 28/10/2026:** demo mặc định đã chuyển sang timed trajectory reservations, profile tải/phanh, ACC giảm nhịp chung và dashboard giao nhiệm vụ. Xem [algorithms.md](../algorithm/algorithms.md) và [PARALLEL_VALIDATION.md](PARALLEL_VALIDATION.md). Các phần bên dưới ghi thiết kế **atomic baseline** trước nâng cấp, vẫn áp dụng cho các testcase TC và `demo_legacy`.
+
 Ngày triển khai: 02/10/2026 (Asia/Ho_Chi_Minh). Nguồn yêu cầu: REFERENCE.md phiên bản 1.0. Ban đầu repository chỉ có tài liệu tham chiếu; scene và mã nguồn được dựng mới.
 
 ## Đối chiếu lộ trình

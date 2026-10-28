@@ -12,7 +12,7 @@ def directional_clearance(pose,command,radius,world,others,obstacle=None):
     if speed<1e-9:return 99.
     # Independent local sensor oracle in mock; simulator also reads physical proximity sensors.
     ux,uy=command[0]/speed,command[1]/speed
-    for i in range(41):
+    for i in range(201):
         d=i*.04
         if clearance((pose[0]+ux*d,pose[1]+uy*d),radius,world,others,obstacle)<=0:return max(0,d-.04)
-    return 1.6
+    return 8.0

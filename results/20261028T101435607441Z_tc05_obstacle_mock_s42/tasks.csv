@@ -1,0 +1,2 @@
+task_id,robot_id,assigned_s,completed_s,duration_s,waiting_s
+T01,AMR_01,0.0,58.34999999999882,58.34999999999882,0.05

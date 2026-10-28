@@ -12,6 +12,7 @@ def run(args):
     scenario=json.loads(path.read_text())
     if args.seed is not None:scenario['seed']=args.seed
     if args.duration is not None:scenario['duration_s']=args.duration
+    config.update(scenario.get('robot_overrides',{}))
     count=scenario['robots']
     if not 1<=count<=10:raise ValueError('Robot count must be 1..10')
     graph=Graph(world)
@@ -26,7 +27,11 @@ def run(args):
         adapter=CoppeliaSimAdapter(world,config,count,args.port)
     stamp=datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
     out=Path(args.output or ROOT/'results'/f"{stamp}_{scenario['name']}_{args.backend}_s{scenario['seed']}")
-    log=RunLogger(out,world,config,scenario,adapter.manifest());fleet=FleetManager(graph,world,config,scenario,log)
+    log=RunLogger(out,world,config,scenario,adapter.manifest())
+    if scenario.get('coordination')=='timed':
+        from fleet.parallel_fleet import ParallelFleet
+        fleet=ParallelFleet(graph,world,config,scenario,log)
+    else:fleet=FleetManager(graph,world,config,scenario,log)
     dashboard=None
     obstacle=None;now=0.;error=None
     try:
@@ -41,10 +46,11 @@ def run(args):
             spec=scenario.get('obstacle')
             active=spec if spec and spec['start_s']<=now<spec['end_s'] else None
             if active!=obstacle:adapter.set_obstacle(active);obstacle=active;log.event(now,'OBSTACLE_ON' if active else 'OBSTACLE_OFF',None)
+            if dashboard:dashboard.drain(fleet)
             commands,status,zones,est=fleet.tick(adapter,truth,now)
             log.observe(now,truth,fleet,commands,obstacle,getattr(adapter,'native_contacts',[]))
             if dashboard:dashboard.update(now,truth,fleet,zones,world)
-            if fleet.done:break
+            if fleet.done and not scenario.get('interactive',False):break
             adapter.step(commands,status,zones,est)
             if args.realtime:time.sleep(config['dt_s'])
     except BaseException as exc:

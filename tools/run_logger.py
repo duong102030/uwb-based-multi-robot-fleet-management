@@ -6,7 +6,8 @@ class RunLogger:
     def __init__(self,out,world,config,scenario,manifest):
         self.out=Path(out);self.out.mkdir(parents=True,exist_ok=False);self.world=world;self.c=config
         self.events=(self.out/'events.jsonl').open('w');self.telemetry=(self.out/'telemetry.csv').open('w',newline='')
-        self.writer=csv.DictWriter(self.telemetry,fieldnames=['time_s','robot_id','task_id','state','safety_stop','gt_x','gt_y','gt_yaw','est_x','est_y','measurement_s','receipt_s','source','yaw_source','valid','uncertainty_m','vx','vy','wz','clearance_m','aligned_error_m'])
+        self.writer=csv.DictWriter(self.telemetry,fieldnames=['time_s','robot_id','task_id','state','safety_stop','gt_x','gt_y','gt_yaw','est_x','est_y','measurement_s','receipt_s','source','yaw_source','valid','uncertainty_m','vx','vy','wz','clearance_m','aligned_error_m','phase_s','payload_kg','speed_mps','d_safety_m','forward_gap_m','leader'])
+        self.min_robot_gap=float('inf');self.max_moving=0;self.concurrent_s=0.;self.max_speed=0.
         self.writer.writeheader();self.min_clearance=float('inf');self.collisions=0;self.contacts=set();self.native_contacts=set();self.native_collisions=0;self.violations=0;self.errors=[];self.samples=set();self.violation_contacts=set();self.event_counts={}
         (self.out/'manifest.json').write_text(json.dumps({'scenario':scenario,'warehouse':world,'robots':config,'software':manifest,'python':platform.python_version(),'dependencies':{name:version(name) for name in ['coppeliasim-zmqremoteapi-client','pyzmq','cbor2','numpy']}},indent=2))
     def event(self,now,kind,robot,**payload):
@@ -16,6 +17,10 @@ class RunLogger:
     def observe(self,now,truth,fleet,commands,obstacle,native_contacts=()):
         # Pair/body checks are independent of estimated localization and traffic decisions.
         radius=self.c['radius_m'];contacts=set();violations=set()
+        moving=sum(math.hypot(*cmd[:2])>.05 for cmd in commands.values())
+        self.max_moving=max(self.max_moving,moving)
+        if moving>=2:self.concurrent_s+=self.c['dt_s']
+        self.max_speed=max(self.max_speed,max((math.hypot(*cmd[:2]) for cmd in commands.values()),default=0.))
         ids=list(truth)
         for i,r in enumerate(ids):
             p=truth[r];a=fleet.agents[r];est=fleet.poses[r]
@@ -27,8 +32,11 @@ class RunLogger:
             if obstacle and math.hypot(p[0]-obstacle['x'],p[1]-obstacle['y'])<radius+obstacle['radius_m']:contacts.add((r,'obstacle'))
             for other in ids[i+1:]:
                 q=truth[other]
+                self.min_robot_gap=min(self.min_robot_gap,math.hypot(p[0]-q[0],p[1]-q[1])-2*radius)
                 if math.hypot(p[0]-q[0],p[1]-q[1])<2*radius:contacts.add((r,other))
-            for z,v in self.world['zones'].items():
+            if hasattr(fleet,'reservation_valid'):
+                if not fleet.reservation_valid(r,p):violations.add((r,'trajectory'))
+            for z,v in ({} if hasattr(fleet,'reservation_valid') else self.world['zones']).items():
                 if abs(p[0]-v['x'])<v['half_size']+radius and abs(p[1]-v['y'])<v['half_size']+radius:
                     reservation=fleet.traffic.table.resources.get('zone:'+z)
                     if not reservation or reservation.owner!=r:violations.add((r,z))
@@ -38,7 +46,7 @@ class RunLogger:
                 error=math.hypot(est.x-est.truth_x,est.y-est.truth_y)
                 if key not in self.samples:self.samples.add(key);self.errors.append(error)
             cmd=commands[r]
-            self.writer.writerow(dict(zip(self.writer.fieldnames,[round(now,6),r,a.status.task_id,a.status.state,a.status.safety_stop,*p,est.x,est.y,est.measured_s,est.received_s,est.source,'simulator',est.valid,est.uncertainty_m,*cmd,d,error])))
+            self.writer.writerow(dict(zip(self.writer.fieldnames,[round(now,6),r,a.status.task_id,a.status.state,a.status.safety_stop,*p,est.x,est.y,est.measured_s,est.received_s,est.source,'simulator',est.valid,est.uncertainty_m,*cmd,d,error,getattr(fleet,'observation_phase',now),(a.task or {}).get('payload_kg',0),math.hypot(*cmd[:2]),getattr(fleet,'cruise',{}).get(r,{}).get('d_safety_m'),getattr(fleet,'cruise',{}).get(r,{}).get('gap_m'),getattr(fleet,'cruise',{}).get(r,{}).get('leader')])))
         native=set(tuple(p) for p in native_contacts)
         for pair in native-self.native_contacts:self.native_collisions+=1;self.event(now,'NATIVE_COLLISION',pair[0],other=pair[1])
         self.native_contacts=native
@@ -51,7 +59,7 @@ class RunLogger:
         faults=[r for r,a in fleet.agents.items() if a.status.state=='FAULT']
         fault_ok=bool(faults) and any(v.state=='BLOCKED' for v in fleet.traffic.table.resources.values())
         accepted=safe and (fault_ok if expected_fault else completed==total)
-        metrics={'accepted':accepted,'tasks_total':total,'tasks_completed':completed,'task_success_rate':completed/total if total else 1,'duration_sim_s':duration,'throughput_tasks_per_hour':completed/max(duration,1e-9)*3600,'collision_count':self.collisions,'native_collision_count':self.native_collisions,'reservation_violations':self.violations,'minimum_clearance_m':None if math.isinf(self.min_clearance) else self.min_clearance,'localization_rmse_m':math.sqrt(sum(e*e for e in self.errors)/len(self.errors)) if self.errors else None,'max_reservation_wait_s':fleet.traffic.max_wait,'faults':faults,'blocked_resources':sum(v.state=='BLOCKED' for v in fleet.traffic.table.resources.values()),'event_counts':self.event_counts}
+        metrics={'minimum_robot_gap_m':None if math.isinf(self.min_robot_gap) else self.min_robot_gap,'max_simultaneously_moving':self.max_moving,'concurrent_motion_s':self.concurrent_s,'maximum_speed_mps':self.max_speed,'coordination':fleet.s.get('coordination','atomic'),'accepted':accepted,'tasks_total':total,'tasks_completed':completed,'task_success_rate':completed/total if total else 1,'duration_sim_s':duration,'throughput_tasks_per_hour':completed/max(duration,1e-9)*3600,'collision_count':self.collisions,'native_collision_count':self.native_collisions,'reservation_violations':self.violations,'minimum_clearance_m':None if math.isinf(self.min_clearance) else self.min_clearance,'localization_rmse_m':math.sqrt(sum(e*e for e in self.errors)/len(self.errors)) if self.errors else None,'max_reservation_wait_s':fleet.traffic.max_wait,'faults':faults,'blocked_resources':sum(v.state=='BLOCKED' for v in fleet.traffic.table.resources.values()),'event_counts':self.event_counts}
         self.events.close();self.telemetry.close()
         (self.out/'metrics.json').write_text(json.dumps(metrics,indent=2)+'\n')
         with (self.out/'tasks.csv').open('w',newline='') as f:

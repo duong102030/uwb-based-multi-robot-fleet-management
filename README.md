@@ -1,6 +1,6 @@
 # UWB warehouse fleet — CoppeliaSim Edu
 
-Kho 18 × 12 m, 4 cụm kệ, 5 trạm, giao lộ X1/X2, 4 UWB anchors và 3 AMR mặc định. Scene chứa 10 robot để bật theo cấu hình. Fleet Manager Python dùng ZeroMQ, A*, reservation node/edge/zone, safety độc lập, định vị L0–L3, truyền thông delay/loss/duplicate và dashboard.
+Kho 18 × 12 m, 4 cụm kệ, 5 trạm, giao lộ X1/X2, 4 UWB anchors và 3 AMR mặc định. Scene chứa 10 robot để bật theo cấu hình. Demo mới dùng điều phối quỹ đạo không gian–thời gian để 3 robot chạy song song, ACC điều chỉnh tốc độ theo khoảng trống, profile tải/phanh và UWB L2 có trễ. Các testcase baseline vẫn dùng atomic reservation. Thuật toán và công thức: [algorithm/algorithms.md](algorithm/algorithms.md).
 
 ## Chạy ngay trên máy của bạn
 
@@ -11,7 +11,7 @@ cd /home/rsc/Documents/Work_for_self/coppeliarobotics_simulation
 ./run_demo.sh
 ~~~
 
-Lệnh này mở CoppeliaSim, nạp scene và chạy Fleet Manager. Vào **http://127.0.0.1:8080** để xem dashboard bản đồ/trạng thái. Robot lấy/trả hàng rồi trở về ô đỗ; demo kết thúc khi 3 nhiệm vụ hoàn tất. Ctrl+C trong Terminal để dừng. Simulator do launcher tạo sẽ được đóng khi lệnh kết thúc.
+Lệnh này mở CoppeliaSim, nạp scene và chạy Fleet Manager. Vào **http://127.0.0.1:8080** để xem dashboard bản đồ/trạng thái. Ba robot nhận nhiệm vụ với tải 1000/600/0 kg, di chuyển đồng thời khi lịch cho phép, rồi trở về ô đỗ; demo kết thúc khi 3 nhiệm vụ hoàn tất. Ctrl+C trong Terminal để dừng. Simulator do launcher tạo sẽ được đóng khi lệnh kết thúc.
 
 Để giữ cửa sổ CoppeliaSim và thao tác project, dùng hai Terminal.
 
@@ -41,6 +41,26 @@ cd /home/rsc/Documents/Work_for_self/coppeliarobotics_simulation
 
 Giữ simulation ở **Stopped** trước khi chạy lệnh. Python nạp lại scene gốc, tự Start, tiến từng bước và Stop. Bấm Play riêng chỉ mở simulation, không tự phân công nhiệm vụ. Chỉ chạy một Fleet Manager cho mỗi simulator.
 
+## Giao nhiệm vụ trực tiếp trên dashboard
+
+Để tự giao nhiệm vụ thay vì chạy danh sách demo có sẵn:
+
+~~~bash
+./run_demo.sh interactive
+~~~
+
+Mở **http://127.0.0.1:8080**, chọn robot, trạm và tải trọng (0–1500 kg), bấm **Giao nhiệm vụ**. Ví dụ giao AMR_01 đến Pickup_A, AMR_02 đến Pickup_B và AMR_03 đến Station_C. Mỗi robot thực hiện task rồi tự về home; task tiếp theo của cùng robot nằm trong hàng đợi. Receipt `APPLIED` xác nhận backend đã nhận task, không có nghĩa task đã hoàn thành.
+
+Dashboard hiển thị vận tốc, tải, D safety, khoảng trống phía trước, nguồn/tuổi/sai số vị trí, tuyến và hàng đợi. Bật ground truth để đối chiếu với estimate. **Tạm dừng** giảm nhịp toàn đội; **Tiếp tục** khôi phục nhịp nếu không có FAULT. Phiên interactive chờ lệnh tối đa 3600 s simulation; Ctrl+C để kết thúc. Không dùng nút web thay cho dừng khẩn cấp phần cứng.
+
+Muốn giữ cửa sổ simulator, dùng `./open_project.sh` và Terminal 2:
+
+~~~bash
+.venv/bin/python main.py --backend coppelia --scenario interactive --realtime --dashboard 8080
+~~~
+
+Trần tốc độ demo là 2 m/s không tải, 1.5 m/s có tải; đường ngắn, gia tốc và ACC có thể làm tốc độ thực tế thấp hơn. Đây là mô hình nhỏ 0.6 × 0.5 m; cấu hình payload không tự biến hình học robot thành xe công nghiệp tải tấn.
+
 ## Cài lại / chuyển máy
 
 Ubuntu 24.04, Python 3.12, CoppeliaSim Edu 4.10.0 rev0:
@@ -63,7 +83,7 @@ Launcher thêm .venv/bin vào PATH và chọn sandbox Lua, không yêu cầu cà
 ./run_demo.sh fleet10
 ~~~
 
-Có 15 scenario trong config/scenarios. Với simulator đã mở, đổi --scenario, thêm --seed 43 hoặc --duration 300. Bỏ --realtime để chạy nhanh và tắt viewport trong thời gian kiểm thử; thêm --render nếu muốn xem ở chế độ nhanh.
+Các scenario nằm trong config/scenarios. `demo` và `interactive` dùng timed coordination; `demo_legacy`, `fleet10` và các testcase TC giữ cơ chế atomic baseline. Với simulator đã mở, đổi --scenario, thêm --seed 43 hoặc --duration 300. Bỏ --realtime để chạy nhanh và tắt viewport trong thời gian kiểm thử; thêm --render nếu muốn xem ở chế độ nhanh.
 
 - config/warehouse.json: tọa độ, graph, anchors, stations, parking.
 - config/robots.json: footprint, tốc độ, gia tốc, tolerance, timeout, động học bánh.
@@ -82,6 +102,12 @@ Có 15 scenario trong config/scenarios. Với simulator đã mở, đổi --scen
 
 Mock kiểm thử logic độc lập, không thay thế bằng chứng CoppeliaSim. Mỗi run ghi vào results: manifest cấu hình/phiên bản, telemetry.csv, events.jsonl, tasks.csv và metrics.json. Suite ghi results/suite_<backend>.json. Bộ kết quả chốt nằm ở results/suite_coppelia_final.json; các lần thử lỗi/ngắt trước đó được giữ riêng để truy vết. Exit code 0 khi đạt nghiệm thu; 2 khi không đạt.
 
+Kết quả kiểm thử mới: [docs/PARALLEL_VALIDATION.md](docs/PARALLEL_VALIDATION.md). Kết quả baseline cũ không tự chứng minh timed mode. Chạy riêng demo mới nhiều seed bằng:
+
+~~~bash
+.venv/bin/python tools/run_suite.py --backend mock --scenarios demo --seeds 42 43 44 --report results/parallel_mock.json
+~~~
+
 Dựng lại scene/model sau khi đổi hình học hoặc Lua bridge:
 
 ~~~bash
@@ -94,15 +120,17 @@ Model simulation/models/amr.ttm mở bằng **File → Load model…**. Fleet co
 
 Robot **kinematic**: cập nhật pose qua vận tốc, hoạt họa 4 joint bằng động học mecanum, có chassis/rollers/proximity sensors/tag. Chưa kiểm chứng torque, ma sát roller, trượt hoặc phanh động lực học.
 
-Reservation cấp nguyên bundle hành trình, gồm đường về ô đỗ. Chỉ cấp khi toàn bộ node, edge vô hướng và zone đều rảnh. FIFO ưu tiên yêu cầu cũ trên tài nguyên giao nhau để ngăn starvation. Chính sách này loại bỏ hold-and-wait và head-on. Route không giao nhau có thể chạy đồng thời; route giao nhau thường chạy lần lượt. Chưa tối ưu throughput bằng reservation theo thời gian.
+Trong các scenario **atomic baseline**, reservation cấp nguyên bundle hành trình, gồm đường về ô đỗ. Chỉ cấp khi toàn bộ node, edge vô hướng và zone đều rảnh. FIFO ưu tiên yêu cầu cũ trên tài nguyên giao nhau để ngăn starvation. Chính sách này loại bỏ hold-and-wait và head-on. Route không giao nhau có thể chạy đồng thời; route giao nhau thường chạy lần lượt. Chưa tối ưu throughput bằng reservation theo thời gian.
 
 ENTER/EXIT dùng footprint và uncertainty. Zone đã thoát đổi về RESERVED, vẫn giữ bundle đến khi về parking và RELEASE hợp lệ. Token cũ/trùng không giải phóng quyền khác. Heartbeat timeout giữ BLOCKED. Phục hồi baseline bằng dừng simulator, kiểm tra sự cố và khởi chạy lại scene ban đầu; không tự xóa khóa trong phiên đang chạy.
 
 Local Safety dùng proximity sensor CoppeliaSim cộng cảm biến hình học lý tưởng theo hướng chuyển động để bù blind spots; mock chỉ dùng cảm biến lý tưởng. Ground truth cho cảm biến này mô phỏng đo môi trường, không sửa pose định vị. Navigation và kiểm tra RELEASE dùng nguồn localization đã chọn. Evaluator đọc ground truth riêng để tính clearance/collision/reservation violations. Vật cản được khai báo trong scenario đóng cạnh liên quan đối với yêu cầu mới; robot đã có quyền dùng local stop.
 
-Dừng kinematic có hiệu lực ngay tại timestep; khoảng phát hiện tính bảo thủ theo tốc độ/gia tốc. Không suy ra bảo đảm dừng robot thật. Clearance dùng hình tròn bao footprint bán kính 0.40 m; simulator còn kiểm tra collision chassis với nhóm vật cản.
+Trong baseline và Lua watchdog khi mất controller, dừng kinematic có hiệu lực ngay tại timestep; khoảng phát hiện tính bảo thủ theo tốc độ/gia tốc. Không suy ra bảo đảm dừng robot thật. Clearance dùng hình tròn bao footprint bán kính 0.40 m; simulator còn kiểm tra collision chassis với nhóm vật cản.
 
-Dashboard giám sát chỉ đọc. Điều phối phân tán, ROS 2, firmware STM32/ESP32, phần cứng UWB và mecanum động lực học chính xác chưa triển khai. Xem docs/IMPLEMENTATION.md và docs/VALIDATION.md để đối chiếu REFERENCE.
+**Timed mode mới:** các segment được đặt chỗ theo thời gian trên quỹ đạo quintic, không độc quyền cả tuyến đến hết task. Planner hiện dịch thời điểm khởi hành; chưa chèn chờ giữa đường hoặc rolling replan. ACC giảm nhịp chung của toàn fleet để giữ lịch tương đối, nên một robot bị hạn chế có thể làm cả đội chậm lại. Nhiễu lớn, tracking lỗi hoặc mất heartbeat latch FAULT và phanh theo profile; Resume không xóa lỗi. Lua watchdog khi mất hẳn Python vẫn dừng kinematic tức thời. Xem [thuật toán](algorithm/algorithms.md) và [kiểm chứng nâng cấp](docs/PARALLEL_VALIDATION.md).
+
+Dashboard hỗ trợ giao nhiệm vụ và pause/resume trong timed mode; scenario atomic chỉ giám sát. Điều phối phân tán, ROS 2, firmware STM32/ESP32, phần cứng UWB và mecanum động lực học chính xác chưa triển khai. Xem docs/IMPLEMENTATION.md và docs/VALIDATION.md để đối chiếu REFERENCE.
 
 ## Xử lý lỗi
 
@@ -110,7 +138,8 @@ Dashboard giám sát chỉ đọc. Điều phối phân tán, ROS 2, firmware ST
 - ZeroMQ timeout: kiểm tra CoppeliaSim và addon Connectivity → ZMQ remote API server, cổng khớp --port; dùng launcher --gui.
 - Simulation đã chạy: nhấn Stop, đợi dừng hẳn rồi chạy Python.
 - Python wrapper thiếu zmq/cbor2: dùng open_project.sh hoặc launcher để chọn .venv và sandbox Lua.
-- Robot WAITING: xem owner X1/X2; baseline giữ cả route đến khi về parking.
+- Robot WAITING: timed mode chờ departure slot; `PLANNING_WAIT` nghĩa planner chưa tìm được lịch phù hợp hoặc tuyến bị robot đỗ chắn. Atomic baseline giữ cả route đến khi về parking.
+- `ACC_LIMIT`: bộ điều khiển giảm nhịp do khoảng trống; không phải FAULT. `TRACKING_ENVELOPE` / `LOCALIZATION_UNCERTAIN`: dừng phiên và kiểm tra cấu hình, không tăng ngưỡng tùy ý để bỏ qua lỗi.
 - FAULT/BLOCKED: xem events.jsonl. Đây là hành vi mong đợi trong testcase lỗi. Chạy demo để reset thí nghiệm.
 - Sau khi sửa config hình học: dựng lại scene. Runner nạp scene trên đĩa; lưu chỉnh sửa GUI có chủ đích trước khi chạy.
 

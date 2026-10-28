@@ -556,3 +556,10 @@ Bản triển khai ngày 02/10/2026 bổ sung scene [simulation/warehouse.ttt](s
 - TC09 kiểm thử token/duplicate RELEASE trực tiếp trên module; TC11 kiểm thử phát hiện chu trình tổng hợp và phòng ngừa deadlock bằng atomic bundle. Chưa có maneuver phục hồi deadlock trong scene.
 
 Chạy nhanh: mở Terminal tại thư mục dự án, chạy ./run_demo.sh. Muốn mở và giữ scene trong CoppeliaSim, chạy ./open_project.sh rồi chạy main.py ở Terminal thứ hai theo README. Python sở hữu việc Start/step/Stop; bấm Play riêng sẽ không tự nhận nhiệm vụ.
+
+
+## 17. Nâng cấp điều phối song song ngày 28/10/2026
+
+`demo` chuyển sang timed trajectory reservations, UWB L2 có delay, profile tải/phanh và adaptive speed control với nhịp chung. Dashboard hỗ trợ giao task và pause/resume trong timed mode; `interactive` chờ nhiệm vụ từ web. Atomic baseline giữ tại `demo_legacy` và các scenario TC/`fleet10`.
+
+Đặc tả thuật toán thực thi và các giới hạn: [algorithm/algorithms.md](algorithm/algorithms.md). Kết quả kiểm chứng nâng cấp được tách tại [docs/PARALLEL_VALIDATION.md](docs/PARALLEL_VALIDATION.md), không thay bằng chứng baseline cũ.
