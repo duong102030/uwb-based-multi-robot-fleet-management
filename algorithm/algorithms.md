@@ -752,3 +752,46 @@ Nominal acceptance cần hoàn thành tất cả task, không geometric/native c
 Báo cáo nâng cấp: `docs/PARALLEL_VALIDATION.md`. Dữ liệu cũ tại `docs/VALIDATION.md` là nghiệm thu baseline trước nâng cấp.
 
 Chưa triển khai: safety-rated hardware/PLC, động lực học tải tấn, ổn định tải, phanh thử thực tế, distributed robot controller, ROS 2, rolling replanning, recovery maneuver, reachable braking tubes, chứng minh worst-case latency, hoặc bảo đảm an toàn dựa riêng UWB. Hình học robot vẫn 0.6 × 0.5 m và radius 0.4 m; trường payload không tự làm xe/hàng lớn hơn. Muốn kiểm chứng xe tải lớn phải sửa footprint, layout và dựng lại scene tương ứng.
+
+
+## 16. Kiểm tra dữ liệu, lập lịch tăng dần và vòng đời thực thi
+
+### 16.1. Tiền điều kiện số học và cấu hình
+
+`config/validation.py` kiểm tra trước side effects: mọi đại lượng thực phải hữu hạn, các khối lượng/lực/gia tốc dùng làm mẫu số phải dương, xác suất thuộc [0,1], payload thuộc [0, payload_max_kg], graph và robot/task references phải hợp lệ. JSON không chấp nhận NaN, Infinity hoặc số thực tràn. Các giá trị vật lý vẫn lấy từ `config/robots.json` và scenario, không thay bằng fallback.
+
+Override vẫn là phép cập nhật object ở cấp trên cùng. Do đó `scenario.robot_overrides.motion` thay toàn bộ `motion`: phải cung cấp đầy đủ các khóa được liệt kê trong `config/validation.py::MOTION_KEYS`. Không có deep merge ngầm. Manifest ghi cấu hình hiệu lực sau override.
+
+### 16.2. Hợp lệ của pose và đầu ra
+
+| Đại lượng | Định nghĩa và điều kiện | Đơn vị / nguồn |
+| --- | --- | --- |
+| x, y, yaw | Thành phần pose phải hữu hạn | m, m, rad; nguồn localization đã chọn |
+| measurement_timestamp | Thời điểm đo; không âm và không sau receipt_timestamp | s simulation |
+| receipt_timestamp | Thời điểm nhận; không sau thời điểm tick hiện tại (sai số số học 1e-8 s) | s simulation |
+| uncertainty_m | Bán kính bất định hữu hạn, không âm | m; estimator |
+| valid | Cờ boolean; false vẫn là estimate invalid dù các số hữu hạn | localization |
+| velocity command | Vector world [vx, vy, yaw_rate], cả ba thành phần hữu hạn | m/s, m/s, rad/s |
+
+`localization/validation.py` kiểm tra pose trước navigation. Sai số học hoặc timestamp gây `INVALID_LOCALIZATION`. Estimate hữu hạn cũ/home chỉ phục vụ snapshot invalid và không được dùng như phép sửa định vị bằng truth. Atomic dừng robot và giữ tài nguyên bị chặn; timed latch fault toàn đội và giảm tốc theo profile. `main.py` kiểm tra snapshot/time và command trước adapter; lỗi không được chuyển thành lệnh NaN tới simulator. Lua cũng kiểm tra vector trước khi cập nhật command state.
+
+### 16.3. Search tăng dần trên simulation thread
+
+| Tham số / trạng thái | Định nghĩa | Giá trị / nguồn |
+| --- | --- | --- |
+| planning_candidates_per_tick | Số lần advance search tối đa mỗi robot mỗi tick | 4, `config/robots.json`; số nguyên dương |
+| PLANNING | Search chưa kết thúc, tiếp tục tick sau | Trạng thái runtime |
+| PLANNING_WAIT | Đã xét hết ứng viên trong horizon mà không tìm được lịch | Trạng thái runtime |
+| planning version | Phiên bản lịch/task dùng khi bắt đầu search | Bộ đếm runtime; không phải thời gian |
+
+`TimedReservations.search()` giữ nguyên công thức quintic, clearance và swept conflict của các mục trước; generator yield sau ứng viên bị từ chối. Không có worker thread điều khiển simulator. Fleet giữ search giữa các tick; nếu lịch thay đổi hoặc departure đã lùi sau phase hiện tại, search bắt đầu lại. Trajectory chỉ được commit khi tìm được ứng viên hợp lệ với phiên bản hiện hành.
+
+Khi còn search, desired phase scale bằng 0; scale thực vẫn giảm theo slew của profile hiện có. Simulation time tiếp tục tiến để xử lý watchdog, cảm biến và HTTP commands; phase time có thể chậm hoặc đứng. Ngân sách ứng viên không chứng minh worst-case wall-clock latency vì chi phí một ứng viên phụ thuộc số segment và reservation.
+
+### 16.4. HTTP, tài nguyên và bằng chứng
+
+HTTP thread chỉ enqueue và đọc snapshot/receipt được đồng bộ; simulation thread drain trước cập nhật fleet. Queue tối đa 128 command, bộ receipt tối đa 256; quá tải trả 429 và không loại receipt đang chờ. Body tối đa 8192 byte, timeout đọc 5 s. `QUEUED` xác nhận xếp hàng; `APPLIED` xác nhận áp dụng lệnh, không xác nhận hoàn thành nhiệm vụ. Frontend polling 500 ms, request timeout 3000 ms; request lỗi làm trạng thái stale hiển thị rõ và khóa thao tác.
+
+Runner đóng adapter, logger và dashboard khi startup, runtime hoặc finalization lỗi; lỗi cleanup không che lỗi chính. Launcher kiểm tra executable/cổng trước khi chạy và chỉ kết thúc process group do nó tạo. `update_scene.py` chỉ cập nhật Lua trong scene; `validate_scene.py` từ chối source mismatch trước khi Start và kiểm tra configure 3/10/3, idle, watchdog theo simulation time.
+
+Suite/report tools tạo đích mới, không ghi đè bằng chứng. Kiểm tra nghiệm thu dùng exception tường minh, vẫn hoạt động khi Python chạy với `-O`; suite rỗng, case thiếu/trùng, JUnit không có test thực thi hoặc child exit khác 0 không được coi là pass. Báo cáo tổng hợp lịch sử không chứng minh mã hiện tại. Các lệnh và kết quả thực chạy cho đợt này nằm ở `docs/ENGINEERING_REVIEW.md`.

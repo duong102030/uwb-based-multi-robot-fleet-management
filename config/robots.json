@@ -38,5 +38,6 @@
   "planning_horizon_s": 900.0,
   "phase_slew_per_s": 0.15,
   "coordination_deceleration_mps2": 0.12,
-  "tracking_gain": 0.8
+  "tracking_gain": 0.8,
+  "planning_candidates_per_tick": 4
 }

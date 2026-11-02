@@ -1,61 +1,96 @@
-"""Generate the parallel-upgrade report from recorded evidence, never fabricated values."""
-import json
+"""Validate the recorded timed-mode matrix and generate a separate evidence summary."""
 from pathlib import Path
-import xml.etree.ElementTree as ET
+import argparse
+import hashlib
+import json
+import sys
 
-ROOT=Path(__file__).resolve().parents[1]
+# Preserve direct-script and module invocation without importing simulator packages.
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 
+from config.validation import load_json
+from tools.evidence import default_report_path, load_records, require_cases, validate_junit, write_json_new, write_text_new
 
-def main():
-    def read(name):return json.loads((ROOT/'results'/name).read_text())
-    native=read('parallel_coppelia.json');mock=read('parallel_regression_mock.json');live=read('parallel_interactive_coppelia.json')
-    suites=list(ET.parse(ROOT/'results/parallel_unit_tests.xml').getroot().iter('testsuite'))
-    tests=sum(int(s.get('tests',0)) for s in suites)
-    failed=sum(int(s.get('errors',0))+int(s.get('failures',0)) for s in suites)
-    assert not failed and all(r['accepted'] for r in native+mock) and live['accepted']
-    lines=['# Kiểm chứng nâng cấp điều phối song song','',
-           'Ngày: 28/10/2026, Asia/Ho_Chi_Minh. Báo cáo sinh từ các file kết quả, không thay báo cáo baseline cũ.', '',
-           f'- {tests} kiểm thử pytest đạt; gồm 19 kiểm thử baseline và các kiểm thử mới về trajectory, ACC, tải, concurrency, định vị, HTTP và pause/resume.',
-           f'- {len(native)} lượt demo timed trên CoppeliaSim Edu 4.10.0 rev0, seed 42/43/44: tất cả hoàn thành 3/3 task.',
-           f'- {len(mock)} lượt hồi quy mock: demo mới, demo_legacy, head-on, obstacle và transport; tất cả đạt.',
-           '- Một lượt end-to-end trên CoppeliaSim: HTTP gửi ba task có tải, backend áp dụng, pause khi đang chạy, đợi scale về 0 rồi resume; hoàn thành 3/3 task.', '',
-           '## Kết quả demo timed trên simulator','',
-           '| Seed | Tasks | Robot cùng chuyển động tối đa | Thời gian ≥2 robot chạy (s) | Tổng thời gian sim (s) | Max speed (m/s) | Min robot gap (m) | Collision hình học/native | Tracking violations |',
-           '| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |']
-    for r in native:
-        lines.append(f"| {r['seed']} | {r['tasks_completed']}/{r['tasks_total']} | {r['max_simultaneously_moving']} | {r['concurrent_motion_s']:.2f} | {r['duration_sim_s']:.2f} | {r['maximum_speed_mps']:.3f} | {r['minimum_robot_gap_m']:.3f} | {r['collision_count']}/{r['native_collision_count']} | {r['reservation_violations']} |")
-    m=live['metrics']
-    lines += ['', '## Giao task và pause/resume qua HTTP','',
-              f"- Tasks: {m['tasks_completed']}/{m['tasks_total']}; HTTP receipts APPLIED: {live['http_tasks_applied']}; pause/resume verified: {live['pause_resume_verified']}.",
-              f"- Concurrency tối đa: {m['max_simultaneously_moving']}; geometric/native collisions: {m['collision_count']}/{m['native_collision_count']}; tracking violations: {m['reservation_violations']}.",
-              '- HTTP 202 được kiểm tra riêng với trạng thái APPLIED; không nhầm enqueue với hoàn thành nhiệm vụ.', '',
-              '## Bằng chứng','',
-              '- [Pytest JUnit](../results/parallel_unit_tests.xml)',
-              '- [CoppeliaSim nhiều seed](../results/parallel_coppelia.json)',
-              '- [Hồi quy mock](../results/parallel_regression_mock.json)',
-              '- [Interactive trên CoppeliaSim](../results/parallel_interactive_coppelia.json)', '',
-              'Các report trỏ tới từng run. Manifest lưu đầy đủ cấu hình; metrics và tasks được giữ trong Git. telemetry/events là dữ liệu chạy cục bộ được .gitignore loại khỏi Git.', '',
-              '## Tái lập','', '```bash',
-              '.venv/bin/python -m pytest -q --junitxml=results/parallel_unit_tests.xml',
-              '.venv/bin/python tools/with_sim.py --gui -- .venv/bin/python tools/run_suite.py --backend coppelia --scenarios demo --seeds 42 43 44 --report results/parallel_coppelia.json',
-              '.venv/bin/python tools/run_suite.py --backend mock --scenarios demo demo_legacy tc04_head_on tc05_obstacle tc07_transport --seeds 42 --report results/parallel_regression_mock.json',
-              '.venv/bin/python tools/with_sim.py --gui -- .venv/bin/python tools/validate_interactive.py --backend coppelia',
-              '.venv/bin/python tools/report_parallel_results.py', '```', '',
-              '## Phạm vi bằng chứng','',
-              '- Concurrency dựa trên command speed >0.05 m/s. Collision/clearance và tracking envelope được evaluator kiểm từ actual simulator pose.',
-              '- `minimum_robot_gap_m` là khoảng trống giữa hai circle body; `minimum_clearance_m` còn tính tường/kệ. Hai metric khác nhau.',
-              '- Timed reservation violation kiểm actual tracking envelope, khác owner-zone violation của baseline; không so trực tiếp số violation giữa hai mode như cùng một tiêu chí.',
-              '- Demo có tải 1000/600/0 kg, nhưng hình học vẫn là robot nhỏ radius 0.4 m. Thông số lực/phanh là giả thiết, không đo từ xe thật.',
-              '- Trần tốc độ 2 m/s không tải và 1.5 m/s có tải; tốc độ đo thấp hơn do quỹ đạo rest-to-rest, cạnh ngắn, cảm biến và ACC. Không tuyên bố đã kiểm chứng vận hành tải tấn ở 2 m/s.',
-              '- L2 dùng range sigma 0.005 m và delay 0.1 s; đây là noise thuận lợi. Unit tests kiểm mất mẫu/uncertainty lớn dẫn tới lỗi; chưa chứng minh mọi NLOS hoặc mọi độ trễ.',
-              '- Chưa chứng minh emergency braking tubes, worst-case communication, phanh động lực học hoặc an toàn người. Lua watchdog khi mất Python vẫn dừng kinematic tức thời.',
-              '- HTTP/API được kiểm thử end-to-end. Browser access host không khả dụng trong phiên này, nên chưa kiểm chứng trực quan layout hoặc thao tác click trong trình duyệt. JavaScript được kiểm cú pháp.',
-              '- Một lượt thử helper gặp race ConnectionReset khi HTTP đóng ở cuối phiên; run simulator đó vẫn hoàn thành an toàn. Helper đã xử lý đóng kết nối và lượt end-to-end sau được ghi ở report riêng.',
-              '', 'Đặc tả đầy đủ: [algorithm/algorithms.md](../algorithm/algorithms.md).', '']
-    (ROOT/'docs/PARALLEL_VALIDATION.md').write_text('\n'.join(lines))
-    summary={'accepted':True,'unit_tests':tests,'coppelia_demo_runs':len(native),'mock_regression_runs':len(mock),'interactive_verified':live['accepted']}
-    (ROOT/'results/parallel_acceptance.json').write_text(json.dumps(summary,indent=2)+'\n')
-    print(json.dumps(summary,indent=2))
+MOCK_SCENARIOS = {"demo", "demo_legacy", "tc04_head_on", "tc05_obstacle", "tc07_transport"}
 
 
-if __name__=='__main__':main()
+def validate_interactive(report: dict) -> None:
+    """Require the recorded native interactive task and pause/resume checks.
+
+    Args:
+        report: CoppeliaSim interactive report with receipt/metrics fields.
+
+    Raises:
+        ValueError: For incomplete backend, task completion or safety evidence.
+
+    This validates a historical input document, not the currently checked-out code.
+    """
+    if report.get("backend") != "coppelia" or any(report.get(key) is not True for key in (
+        "accepted", "http_tasks_applied", "pause_resume_verified",
+    )):
+        raise ValueError("Interactive evidence is incomplete or rejected")
+    metrics = report.get("metrics", {})
+    if metrics.get("accepted") is not True or metrics.get("tasks_completed") != 3 or metrics.get("tasks_total") != 3:
+        raise ValueError("Interactive tasks did not complete")
+    if any(metrics.get(key) != 0 for key in ("collision_count", "native_collision_count", "reservation_violations")):
+        raise ValueError("Interactive safety checks failed")
+
+
+def main() -> None:
+    """Validate the recorded timed matrix and write a new aggregation directory.
+
+    CLI inputs select native/mock/interactive/JUnit files. Case completeness,
+    concurrency, safety and executed tests are checked before output creation.
+    Input hashes are recorded; no simulator run or source-current claim is made.
+    """
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--native-report", type=Path, default=ROOT / "results/parallel_coppelia.json")
+    parser.add_argument("--mock-report", type=Path, default=ROOT / "results/parallel_regression_mock.json")
+    parser.add_argument("--interactive-report", type=Path, default=ROOT / "results/parallel_interactive_coppelia.json")
+    parser.add_argument("--unit-report", type=Path, default=ROOT / "results/parallel_unit_tests.xml")
+    parser.add_argument("--output-dir", type=Path)
+    args = parser.parse_args()
+    native = load_records(args.native_report)
+    mock = load_records(args.mock_report)
+    require_cases(native, {("demo", seed) for seed in (42, 43, 44)})
+    require_cases(mock, {(name, 42) for name in MOCK_SCENARIOS})
+    for record in native:
+        if record.get("coordination") != "timed" or record.get("tasks_completed") != 3 or record.get("tasks_total") != 3:
+            raise ValueError("Timed demo evidence is incomplete")
+        if record.get("max_simultaneously_moving", 0) < 3:
+            raise ValueError("Timed concurrency evidence missing")
+    interactive = load_json(args.interactive_report)
+    validate_interactive(interactive)
+    tests_executed = validate_junit(args.unit_report)
+    output = args.output_dir or default_report_path("parallel_report", "")
+    output.mkdir(parents=True, exist_ok=False)
+    inputs = [args.native_report, args.mock_report, args.interactive_report, args.unit_report]
+    summary = {
+        "accepted": True, "unit_tests": tests_executed, "coppelia_demo_runs": len(native),
+        "mock_regression_runs": len(mock), "interactive_verified": True,
+        "inputs": {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in inputs},
+    }
+    lines = [
+        "# Kiểm tra bộ bằng chứng timed", "",
+        "Báo cáo tổng hợp các file đầu vào đã ghi nhận; không tự chứng minh source hiện tại đã đạt.", "",
+        f"- Pytest thực thi đạt: {tests_executed}.",
+        f"- Demo CoppeliaSim: {len(native)} lượt, seed 42/43/44, 3/3 task và 3 robot cùng chạy.",
+        f"- Hồi quy mock: {len(mock)} lượt; HTTP giao task và pause/resume được kiểm từ báo cáo CoppeliaSim.", "",
+        "| Seed | Duration sim (s) | Concurrent motion (s) | Collisions native/geometric |",
+        "| ---: | ---: | ---: | ---: |",
+    ]
+    for record in native:
+        lines.append(f"| {record['seed']} | {record['duration_sim_s']:.2f} | {record['concurrent_motion_s']:.2f} | {record['native_collision_count']}/{record['collision_count']} |")
+    lines += [
+        '',
+        'SHA-256 các đầu vào nằm trong acceptance.json. Đây là mô hình kinematic, không kiểm chứng phanh vật lý, UWB RF hoặc an toàn phần cứng.',
+        '',
+    ]
+    write_json_new(output / "acceptance.json", summary)
+    write_text_new(output / "report.md", "\n".join(lines))
+    print(json.dumps({"output": str(output), **summary}, indent=2))
+
+
+if __name__ == "__main__":
+    main()

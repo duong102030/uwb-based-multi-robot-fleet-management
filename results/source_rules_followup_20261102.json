@@ -1,0 +1,394 @@
+{
+  "created_utc": "2026-11-02T04:58:57.498679+00:00",
+  "previous_inventory": "results/source_rules_audit_20261102.json",
+  "conclusion": "Addressed the audited documentation/naming/readability findings; structural inventory is clean. This is not an automated proof of every semantic coding rule.",
+  "documentation_policy": "Python PEP 257 class/interface docstrings, Args/Returns/Raises/Yields where applicable; JS JSDoc; Bash/Lua lifecycle comments. No Doxygen dependency or AGENTS.md change.",
+  "summary": {
+    "production": {
+      "files": 46,
+      "nonempty_modules": 39,
+      "functions_including_nested": 159,
+      "structural_issues": 0,
+      "empty_package_initializers": 7,
+      "classes": 27
+    },
+    "tests": {
+      "files": 5,
+      "nonempty_modules": 5,
+      "functions_including_nested": 73,
+      "classes": 2,
+      "structural_issues": 0
+    }
+  },
+  "inventory": [
+    {
+      "path": "main.py",
+      "group": "production",
+      "sha256": "c7d277c73a039ecc54c8dbb0b681a1e6c74d189d0b02f33607853d5f700575a5",
+      "issues": []
+    },
+    {
+      "path": "adapters/__init__.py",
+      "group": "production",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "issues": []
+    },
+    {
+      "path": "adapters/coppeliasim_adapter.py",
+      "group": "production",
+      "sha256": "3aaf465f395e0adbc0785dc347cfc48ebf1848c77de3d6d703a57e32757a9632",
+      "issues": []
+    },
+    {
+      "path": "adapters/geometry.py",
+      "group": "production",
+      "sha256": "05ab6c792a603aa70a68a6e217b712fff07f1614bdafd15374b15fd827e38b3d",
+      "issues": []
+    },
+    {
+      "path": "adapters/mock_adapter.py",
+      "group": "production",
+      "sha256": "9a5caebec1eb6a1ad155a33850dda1a80cd44ff8d91e39f26f3f20d32ba761e2",
+      "issues": []
+    },
+    {
+      "path": "communication/__init__.py",
+      "group": "production",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "issues": []
+    },
+    {
+      "path": "communication/message.py",
+      "group": "production",
+      "sha256": "a7de4a0325dee3600f55087ea0c1d2e3cdbd42cc1ae8c632fd748cbb1efb8dea",
+      "issues": []
+    },
+    {
+      "path": "communication/transport.py",
+      "group": "production",
+      "sha256": "025895a4ce338d51108dd05ac820cc9dd535f7fd91928ea281fa002d1c9a8237",
+      "issues": []
+    },
+    {
+      "path": "config/validation.py",
+      "group": "production",
+      "sha256": "1b009d167536bd5d1252a7306d998a3e7eac8e99836a8a76f621156dedf2c0d2",
+      "issues": []
+    },
+    {
+      "path": "fleet/__init__.py",
+      "group": "production",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "issues": []
+    },
+    {
+      "path": "fleet/fleet_manager.py",
+      "group": "production",
+      "sha256": "b500974d2abbe8b0f37112ab0fac4044c897bf4c6a92b2e2d8bc36ba5501f97e",
+      "issues": []
+    },
+    {
+      "path": "fleet/parallel_fleet.py",
+      "group": "production",
+      "sha256": "c1a1569dfb8822f31aab667d91f126f9c5f165b218d4a7bba4f1d3fce0d16530",
+      "issues": []
+    },
+    {
+      "path": "fleet/reservation_table.py",
+      "group": "production",
+      "sha256": "54fbf798fcbc7d1d550b50bdb0dcc79c0a0817d6bee95657ca516c0bcac0b6f8",
+      "issues": []
+    },
+    {
+      "path": "fleet/robot_registry.py",
+      "group": "production",
+      "sha256": "a3c9c87be72459c53fbe2f4a010f2a1a49a47b69c6b31cab17bf0102759f71de",
+      "issues": []
+    },
+    {
+      "path": "fleet/task_scheduler.py",
+      "group": "production",
+      "sha256": "d5be78fb363853c783b2e03db3def53a99af1d7ee4e07bb6c6004456aac61289",
+      "issues": []
+    },
+    {
+      "path": "fleet/traffic_manager.py",
+      "group": "production",
+      "sha256": "126550237eee76846113842e6ae41a2fc792bddddc953fa45afac2f917cc4a42",
+      "issues": []
+    },
+    {
+      "path": "localization/__init__.py",
+      "group": "production",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "issues": []
+    },
+    {
+      "path": "localization/ground_truth.py",
+      "group": "production",
+      "sha256": "753d47e9c68ff973e2115ca1ba27f3aa8b3246184783a6d02e6727e0681baf15",
+      "issues": []
+    },
+    {
+      "path": "localization/uwb_simulator.py",
+      "group": "production",
+      "sha256": "29d6d9315e278c3aa153f1454d8c4ada87b5077adb23ce78c25624a13763ba0d",
+      "issues": []
+    },
+    {
+      "path": "localization/validation.py",
+      "group": "production",
+      "sha256": "496237095bfd0645fc66152a02f9da180a49789730357abbf5cd2647b6f1b64d",
+      "issues": []
+    },
+    {
+      "path": "planning/__init__.py",
+      "group": "production",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "issues": []
+    },
+    {
+      "path": "planning/astar.py",
+      "group": "production",
+      "sha256": "f0b3b6abd467a8eb6f4eae013a5af36256df65d8a28d39ed4fc92660c9b54558",
+      "issues": []
+    },
+    {
+      "path": "planning/conflict_detector.py",
+      "group": "production",
+      "sha256": "d586a7f8f827e06d16233ea609011cb1160a073deaa0851ed7d3b29d58c7da4f",
+      "issues": []
+    },
+    {
+      "path": "planning/graph.py",
+      "group": "production",
+      "sha256": "7f59ef990ae72bd5182ed8ba34ada1507bafc02542b57945856ee430a702ca5e",
+      "issues": []
+    },
+    {
+      "path": "planning/timed_trajectory.py",
+      "group": "production",
+      "sha256": "a4aa7ed0f2233aa3858b2d7491e353bf2725d4fe37a95c249c6b0492fa2f2309",
+      "issues": []
+    },
+    {
+      "path": "robot/__init__.py",
+      "group": "production",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "issues": []
+    },
+    {
+      "path": "robot/adaptive_cruise.py",
+      "group": "production",
+      "sha256": "96da7651339d9914568352c2ec35fcea64b09dc3bb295bfda571628e6ff3e96c",
+      "issues": []
+    },
+    {
+      "path": "robot/mecanum_controller.py",
+      "group": "production",
+      "sha256": "4a0192d994b573b723a617506992eb1389cce3046f7e3caca75018660e449a87",
+      "issues": []
+    },
+    {
+      "path": "robot/motion_profile.py",
+      "group": "production",
+      "sha256": "3dbb47ddbaff7fd517f59f375c87f9416ba254e308fc83b29fad059575d83e2a",
+      "issues": []
+    },
+    {
+      "path": "robot/navigation.py",
+      "group": "production",
+      "sha256": "5d7a8bb4da2f4161b5fa7910899b1617be1eacd78571856f9da439f52b885e4e",
+      "issues": []
+    },
+    {
+      "path": "robot/robot_agent.py",
+      "group": "production",
+      "sha256": "295847e2f0fbddf474fc2446793f34996894a4367a284cdb754a0831e790111b",
+      "issues": []
+    },
+    {
+      "path": "robot/safety_controller.py",
+      "group": "production",
+      "sha256": "f6a124589ec0988c9d3094ced8091dd012cb86fbcbfae2445281b9813d1eabd8",
+      "issues": []
+    },
+    {
+      "path": "tools/__init__.py",
+      "group": "production",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "issues": []
+    },
+    {
+      "path": "tools/build_scene.py",
+      "group": "production",
+      "sha256": "c603674e00f24c6ead1ca7efefd4e9cc8475cbdbc853b8c0d1e530241be2940b",
+      "issues": []
+    },
+    {
+      "path": "tools/capture_scene.py",
+      "group": "production",
+      "sha256": "a032f44297a8896e8234c3d5670de5250ea7c7d1f55f240c66ddeb188dec805f",
+      "issues": []
+    },
+    {
+      "path": "tools/dashboard.py",
+      "group": "production",
+      "sha256": "831e360ff2e40d2db17525e8bf6bafb2d17b940b4c44f9698464a533f851a99e",
+      "issues": []
+    },
+    {
+      "path": "tools/evidence.py",
+      "group": "production",
+      "sha256": "0f260dabe14e5a705f0e3c8348d25dcbe0921a670f0d47ca904ce7782a37815c",
+      "issues": []
+    },
+    {
+      "path": "tools/report_parallel_results.py",
+      "group": "production",
+      "sha256": "7e440faa40d07ead367ba4b8a9a56d1b99076f0104bcd9a724defe075ec618f5",
+      "issues": []
+    },
+    {
+      "path": "tools/report_results.py",
+      "group": "production",
+      "sha256": "cec04b2270d5f35eb3abb92974e4afb1124ea339df55029b60de37218f008f7f",
+      "issues": []
+    },
+    {
+      "path": "tools/run_logger.py",
+      "group": "production",
+      "sha256": "d8611829a90a098bd7a630811c99b32128b9ad6557c842cb043e5b8155e68a08",
+      "issues": []
+    },
+    {
+      "path": "tools/run_suite.py",
+      "group": "production",
+      "sha256": "825439da3c1941b11faa6c67bda2186dd77ff4dc07ed9ec06ba6400bee3f5d81",
+      "issues": []
+    },
+    {
+      "path": "tools/simulator_client.py",
+      "group": "production",
+      "sha256": "1dc1fb983cc1ba05d61650bce81a2545da3760247bbdf81386bb4ae6ffc90210",
+      "issues": []
+    },
+    {
+      "path": "tools/update_scene.py",
+      "group": "production",
+      "sha256": "9defc32d5037e1f2725f06553558e8cacf592377345e08246ab8dea1a6630fa8",
+      "issues": []
+    },
+    {
+      "path": "tools/validate_interactive.py",
+      "group": "production",
+      "sha256": "8aa921d2bf1d2177a6c6d690012d42389c53d35d88a6e7d94a120bdaad3efeb7",
+      "issues": []
+    },
+    {
+      "path": "tools/validate_scene.py",
+      "group": "production",
+      "sha256": "e1dfe0aa5ca5a1d322bb552a7497cdfe8e0139ba279699bf02f29ff97a45bf58",
+      "issues": []
+    },
+    {
+      "path": "tools/with_sim.py",
+      "group": "production",
+      "sha256": "c67f2af166e4c43504b625e7de9b608e93ee08d2de8c4810f068489447cce0aa",
+      "issues": []
+    },
+    {
+      "path": "tests/test_core.py",
+      "group": "tests",
+      "sha256": "73a9c3b067d7088a83c738d3fc45a230db13a469b187f83223cccf7997efa205",
+      "issues": []
+    },
+    {
+      "path": "tests/test_dashboard_routes.py",
+      "group": "tests",
+      "sha256": "c7e29c9b07addb5c11ce296b0f079831471bdf4ab3c2ca77ae42014b77c63bff",
+      "issues": []
+    },
+    {
+      "path": "tests/test_engineering_rules.py",
+      "group": "tests",
+      "sha256": "74a31f423b59e7aad818c32124cac818b40cf8dfd603cc0c2508f05a5d85c705",
+      "issues": []
+    },
+    {
+      "path": "tests/test_parallel.py",
+      "group": "tests",
+      "sha256": "e4ba44467fe2622669a3349575901b3826531579ad5861a1794bbc8a0a98475f",
+      "issues": []
+    },
+    {
+      "path": "tests/test_scene_tools.py",
+      "group": "tests",
+      "sha256": "0267dd01bde581d2af81ca8c059a027c3cdb179283eaa9a51c4ed3b3e7e3c3a2",
+      "issues": []
+    }
+  ],
+  "manual_review": {
+    "naming": "Descriptive internal robot/message/pose/velocity/clearance names; public arguments, c/s state aliases, JSON fields, adapter methods and simulator callbacks preserved/documented.",
+    "integration_contracts": "World/body frames, vector order, SI units, simulation/phase/wall clocks, evaluator truth and queue/apply/completion distinctions documented at boundaries.",
+    "readability": "Expanded audited compressed Python/Bash/JS blocks and long literals; no new formatter dependency. Long-literal transformation verified exact AST equivalence.",
+    "constants": "Named observer blend, phase planning lead, duplicate delay, quintic derivative bounds, navigation gain and Lua startup timestamp sentinel; numerical policy values preserved.",
+    "scene_tools": "Explicit owned RPC context; capture rejects running simulation before scene load. Builder uses validated dt_s. New tests cover cleanup, failure preservation, stopped guards and PNG rows/CRC.",
+    "source_scene_identity": "Saved warehouse.ttt updated through update_scene.py; native validation confirms embedded Lua source identity. Standalone repository model and overview PNG were not replaced."
+  },
+  "validation": {
+    "pytest": {
+      "command": ".venv/bin/python -m pytest -q --junitxml=results/rules_docs_final_unit_20261102.xml",
+      "passed": 110,
+      "seconds": 19.01
+    },
+    "syntax": {
+      "compileall_exit": 0,
+      "bash_n_exit": 0,
+      "git_diff_check_exit": 0
+    },
+    "javascript": {
+      "runner": "V8 runDashboardLogicTests(appSource)",
+      "checks_passed": 12,
+      "real_browser_layout_verified": false
+    },
+    "trace_comparison": {
+      "command": ".venv/bin/python /tmp/trace_rules.py (before and after checkout copies)",
+      "scenarios": [
+        "demo",
+        "demo_legacy",
+        "tc04_head_on",
+        "tc05_obstacle",
+        "tc07_transport"
+      ],
+      "seed": 42,
+      "matching_command_state_and_event_sha256": true,
+      "note": "Compared every recorded tick/event, not only final metrics; temporary baseline lives under /tmp/fleet_rules_before."
+    },
+    "native": {
+      "workflow_command": ".venv/bin/python tools/with_sim.py --port 23020 --gui -- .venv/bin/python /tmp/rules_docs_workflows.py",
+      "scene_report": "results/rules_docs_scene_20261102.json",
+      "suite_report": "results/rules_docs_coppelia_20261102.json",
+      "suite_scenarios": [
+        "demo",
+        "demo_legacy",
+        "tc08_heartbeat"
+      ],
+      "suite_passed": 3,
+      "interactive_report": "results/rules_docs_interactive_20261102.json",
+      "scene_sha256": "42834b10610b44750a7cbbddfded9e10e074d8aa0f893939c2d03b6ddbe1f39b"
+    },
+    "isolated_scene_tools": {
+      "command": ".venv/bin/python tools/with_sim.py --port 23020 --gui -- .venv/bin/python /tmp/rules_scene_tools_native.py",
+      "report": "results/rules_docs_scene_tools_20261102.json",
+      "output_root": "/tmp/rules_scene_tools_nnuj05k4",
+      "png_visually_inspected": true
+    }
+  },
+  "limits": [
+    "Structural absence of missing docstrings is not a semantic compliance percentage.",
+    "Browser layout/click/keyboard behavior not verified in a real browser.",
+    "Kinematic simulation only; no hardware braking, traction or RF safety claim.",
+    "No new full multiseed CoppeliaSim acceptance matrix; native suite here is three scenarios seed 42 plus interactive."
+  ]
+}

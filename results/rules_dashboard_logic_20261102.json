@@ -1,0 +1,9 @@
+{
+  "executed_checks": 12,
+  "accepted": true,
+  "runner": "JavaScript V8 functions runtime; runDashboardLogicTests(appSource)",
+  "source": "dashboard/app.js",
+  "test": "tests/dashboard_logic_test.js",
+  "real_browser": false,
+  "layout_verified": false
+}

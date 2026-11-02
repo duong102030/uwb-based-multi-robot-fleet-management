@@ -1,0 +1,108 @@
+/* Local dashboard: base styles, layout, components, and narrow-screen rules. */
+body {
+  background: #101c29;
+  color: #eaf0f5;
+  font: 16px system-ui;
+  margin: 24px;
+}
+
+h1 {
+  font-size: 26px;
+  margin-bottom: 8px;
+}
+
+.muted {
+  color: #9db3c6;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 24px;
+}
+
+svg {
+  background: #182b3b;
+  width: 100%;
+  border: 1px solid #395165;
+  border-radius: 14px;
+}
+
+svg text {
+  font: 2.6px system-ui;
+}
+
+select,
+input,
+button {
+  font: inherit;
+  padding: 6px;
+  margin: 4px;
+  max-width: 150px;
+}
+
+:focus-visible {
+  outline: 3px solid #ffc35c;
+  outline-offset: 3px;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+#dispatch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+#summary {
+  margin: 18px 0;
+  font-size: 19px;
+}
+
+#summary[data-live-state="stale"] {
+  color: #ffbc93;
+}
+
+#map[data-live-state="stale"] {
+  opacity: 0.5;
+}
+
+.overlays {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+td,
+th {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  text-align: left;
+  padding: 10px 5px;
+  border-bottom: 1px solid #304456;
+}
+
+@media (max-width: 900px) {
+  body {
+    margin: 12px;
+  }
+
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}

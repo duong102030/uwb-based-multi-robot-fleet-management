@@ -1,19 +1,79 @@
-"""Render the actual CoppeliaSim overview sensor to a PNG (no synthetic mockup)."""
-import sys,time,struct,zlib,json
+"""Capture the saved CoppeliaSim overview sensor into docs/warehouse_overview.png.
+
+This replaces the simulator's stopped scene and the existing documentation PNG;
+it never starts/steps simulation. RGB rows are inverted for PNG top-down order.
+"""
 from pathlib import Path
-sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from coppeliasim_zmqremoteapi_client import RemoteAPIClient
-import zmq
-ROOT=Path(__file__).resolve().parents[1]
-def capture(port):
-    c=RemoteAPIClient(host='127.0.0.1',port=port);c.socket.setsockopt(zmq.LINGER,0);c.socket.setsockopt(zmq.RCVTIMEO,15000);s=c.require('sim')
-    s.loadScene(str(ROOT/'simulation/warehouse.ttt'));time.sleep(.3)
-    cam=s.getObject('/Warehouse/Cameras/Overview');s.handleVisionSensor(cam)
-    data,size=s.getVisionSensorImg(cam);w,h=size
-    if isinstance(data,str):data=data.encode('latin1')
-    rows=b''.join(b'\0'+data[y*w*3:(y+1)*w*3] for y in reversed(range(h)))
-    def chunk(name,payload):
-        tag=name.encode();return struct.pack('!I',len(payload))+tag+payload+struct.pack('!I',zlib.crc32(tag+payload)&0xffffffff)
-    png=b'\x89PNG\r\n\x1a\n'+chunk('IHDR',struct.pack('!2I5B',w,h,8,2,0,0,0))+chunk('IDAT',zlib.compress(rows))+chunk('IEND',b'')
-    path=ROOT/'docs/warehouse_overview.png';path.write_bytes(png);print(path)
-if __name__=='__main__':capture(int(sys.argv[1]) if len(sys.argv)>1 else 23000)
+import struct
+import sys
+import time
+import zlib
+
+# Keep direct execution from a checkout working before importing project tools.
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from tools.simulator_client import open_simulator_client
+
+SCENE_LOAD_SETTLE_S = .3
+RGB_CHANNEL_COUNT = 3
+PNG_BIT_DEPTH = 8
+PNG_RGB_COLOR_TYPE = 2
+
+
+def encode_png_chunk(name: str, payload: bytes) -> bytes:
+    """Encode a PNG chunk with network-order length and CRC-32.
+
+    Args:
+        name: Four-character ASCII chunk type.
+        payload: Chunk data bytes.
+
+    Returns:
+        Length, type, payload and CRC bytes as required by PNG chunk framing.
+    """
+    chunk_tag = name.encode()
+    return (struct.pack('!I', len(payload)) + chunk_tag + payload
+            + struct.pack('!I', zlib.crc32(chunk_tag + payload) & 0xffffffff))
+
+
+def capture(port: int) -> None:
+    """Load the stopped warehouse scene, render its sensor and replace the PNG.
+
+    Args:
+        port: Existing CoppeliaSim localhost RPC port.
+
+    Raises:
+        RuntimeError: If simulation is running; the scene is left untouched.
+        OSError: If the PNG cannot be written.
+        Exception: Simulator/RPC failures propagate after owned client cleanup.
+    """
+    with open_simulator_client(port) as client:
+        sim = client.require('sim')
+        if sim.getSimulationState() != sim.simulation_stopped:
+            raise RuntimeError('Stop simulation before capturing scene')
+        sim.loadScene(str(ROOT / 'simulation/warehouse.ttt'))
+        time.sleep(SCENE_LOAD_SETTLE_S)
+        camera_handle = sim.getObject('/Warehouse/Cameras/Overview')
+        sim.handleVisionSensor(camera_handle)
+        image_bytes, image_size = sim.getVisionSensorImg(camera_handle)
+        width_px, height_px = image_size
+        if isinstance(image_bytes, str):
+            image_bytes = image_bytes.encode('latin1')
+        # Native sensor rows run bottom-up; PNG filter byte 0 means no filtering.
+        rows = b''.join(
+            b'\0' + image_bytes[row * width_px * RGB_CHANNEL_COUNT:(row + 1) * width_px * RGB_CHANNEL_COUNT]
+            for row in reversed(range(height_px))
+        )
+        png_bytes = (
+            b'\x89PNG\r\n\x1a\n'
+            + encode_png_chunk('IHDR', struct.pack('!2I5B', width_px, height_px, PNG_BIT_DEPTH, PNG_RGB_COLOR_TYPE, 0, 0, 0))
+            + encode_png_chunk('IDAT', zlib.compress(rows))
+            + encode_png_chunk('IEND', b'')
+        )
+        output_path = ROOT / 'docs/warehouse_overview.png'
+        output_path.write_bytes(png_bytes)
+        print(output_path)
+
+
+if __name__ == '__main__':
+    capture(int(sys.argv[1]) if len(sys.argv) > 1 else 23000)

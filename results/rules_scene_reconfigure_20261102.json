@@ -1,0 +1,27 @@
+{
+  "accepted": true,
+  "bridge_source_matches": true,
+  "reconfigure_robot_counts": [
+    3,
+    10,
+    3
+  ],
+  "idle_without_controller": true,
+  "watchdog_stops_stale_command": true,
+  "watchdog_travel_m": 0.16250000000000142,
+  "config_timeout_s": 0.3,
+  "software": {
+    "backend": "coppelia",
+    "scene_sha256": "96228f4b3d7a7b30a56a8af5230c27d61865e28766feff746008a5faf40deb42",
+    "version": 41000,
+    "revision": 0,
+    "physics_engine": 0,
+    "dynamics_engine_index_version": [
+      0,
+      0
+    ],
+    "local_safety_sensor_model": "proximity+ideal_geometry",
+    "motion": "kinematic",
+    "dt_s": 0.05
+  }
+}

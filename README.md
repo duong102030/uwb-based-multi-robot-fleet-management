@@ -100,15 +100,21 @@ Các scenario nằm trong config/scenarios. `demo` và `interactive` dùng timed
 .venv/bin/python tools/with_sim.py --gui -- .venv/bin/python tools/run_suite.py --backend coppelia
 ~~~
 
-Mock kiểm thử logic độc lập, không thay thế bằng chứng CoppeliaSim. Mỗi run ghi vào results: manifest cấu hình/phiên bản, telemetry.csv, events.jsonl, tasks.csv và metrics.json. Suite ghi results/suite_<backend>.json. Bộ kết quả chốt nằm ở results/suite_coppelia_final.json; các lần thử lỗi/ngắt trước đó được giữ riêng để truy vết. Exit code 0 khi đạt nghiệm thu; 2 khi không đạt.
+Mock kiểm thử logic độc lập, không thay thế bằng chứng CoppeliaSim. Mỗi run ghi vào results: manifest cấu hình/phiên bản, telemetry.csv, events.jsonl, tasks.csv và metrics.json. Suite mặc định tạo report có timestamp trong results. Có thể chỉ định `--report`, nhưng đường dẫn đã tồn tại sẽ bị từ chối trước khi chạy; dùng tên mới cho mỗi lần kiểm thử. `results/suite_coppelia_final.json` là bằng chứng lịch sử của baseline, không phải kết quả của mã hiện tại. Exit code 0 khi đạt nghiệm thu; 2 khi không đạt.
 
-Kết quả kiểm thử mới: [docs/PARALLEL_VALIDATION.md](docs/PARALLEL_VALIDATION.md). Kết quả baseline cũ không tự chứng minh timed mode. Chạy riêng demo mới nhiều seed bằng:
+Bằng chứng timed mode trước đợt cập nhật này: [docs/PARALLEL_VALIDATION.md](docs/PARALLEL_VALIDATION.md). Bằng chứng đợt cập nhật coding rules và follow-up documentation/naming: [docs/ENGINEERING_REVIEW.md](docs/ENGINEERING_REVIEW.md). Inventory source sau sửa: [source_rules_followup_20261102.json](results/source_rules_followup_20261102.json). Kết quả baseline cũ không tự chứng minh timed mode. Chạy riêng demo mới nhiều seed bằng:
 
 ~~~bash
-.venv/bin/python tools/run_suite.py --backend mock --scenarios demo --seeds 42 43 44 --report results/parallel_mock.json
+.venv/bin/python tools/run_suite.py --backend mock --scenarios demo --seeds 42 43 44 --report "results/parallel_mock_$(date -u +%Y%m%dT%H%M%S).json"
 ~~~
 
-Dựng lại scene/model sau khi đổi hình học hoặc Lua bridge:
+Nếu chỉ sửa Lua bridge, cập nhật code trong scene đã lưu; công cụ này giữ nguyên hình học, camera và model:
+
+~~~bash
+.venv/bin/python tools/with_sim.py --gui -- .venv/bin/python tools/update_scene.py
+~~~
+
+Sau đó dùng `tools/validate_scene.py` trong launcher để kiểm tra source được nhúng, configure lặp, idle và watchdog. Nếu sửa hình học, dựng lại scene/model (thao tác này thay thế scene được sinh):
 
 ~~~bash
 .venv/bin/python tools/with_sim.py --gui -- .venv/bin/python tools/build_scene.py
@@ -131,6 +137,16 @@ Trong baseline và Lua watchdog khi mất controller, dừng kinematic có hiệ
 **Timed mode mới:** các segment được đặt chỗ theo thời gian trên quỹ đạo quintic, không độc quyền cả tuyến đến hết task. Planner hiện dịch thời điểm khởi hành; chưa chèn chờ giữa đường hoặc rolling replan. ACC giảm nhịp chung của toàn fleet để giữ lịch tương đối, nên một robot bị hạn chế có thể làm cả đội chậm lại. Nhiễu lớn, tracking lỗi hoặc mất heartbeat latch FAULT và phanh theo profile; Resume không xóa lỗi. Lua watchdog khi mất hẳn Python vẫn dừng kinematic tức thời. Xem [thuật toán](algorithm/algorithms.md) và [kiểm chứng nâng cấp](docs/PARALLEL_VALIDATION.md).
 
 Dashboard hỗ trợ giao nhiệm vụ và pause/resume trong timed mode; scenario atomic chỉ giám sát. Điều phối phân tán, ROS 2, firmware STM32/ESP32, phần cứng UWB và mecanum động lực học chính xác chưa triển khai. Xem docs/IMPLEMENTATION.md và docs/VALIDATION.md để đối chiếu REFERENCE.
+
+## Hợp đồng cấu hình và dashboard
+
+Cấu hình được kiểm tra trước khi tạo adapter hoặc mở output: số robot, tọa độ hữu hạn, graph/tuyến đi, anchors, tải, giới hạn chuyển động, thời gian và xác suất. JSON có NaN/Infinity hoặc số tràn bị từ chối. `robot_overrides` tiếp tục cập nhật ở cấp khóa trên cùng: nếu override `motion`, phải khai báo đầy đủ các trường của object này; không tự điền lực phanh hay khối lượng bị thiếu. Manifest lưu cấu hình hiệu lực.
+
+Timed planner xét tối đa `planning_candidates_per_tick` ứng viên bị từ chối cho mỗi robot mỗi tick (mặc định 4); đây là ngân sách công việc, không phải giới hạn thời gian thực. Search tiếp tục ở tick sau; trong lúc còn search, fleet giảm phase scale về 0 theo giới hạn slew hiện có. Kết quả chỉ được commit trên simulation thread sau khi kiểm tra phiên bản lịch. `PLANNING` là đang tìm; `PLANNING_WAIT` là chưa tìm được lịch trong horizon.
+
+Dashboard gồm `dashboard/index.html`, `styles.css`, `app.js`; backend chỉ phục vụ các asset được liệt kê. Polling giữ chu kỳ 500 ms, không chồng request; mất kết nối hiển thị dữ liệu cũ và khóa thao tác cho đến khi cập nhật hợp lệ. HTTP 202 chỉ là `QUEUED`; receipt sau đó là `APPLIED` hoặc `REJECTED`. HTTP thread không sửa fleet hoặc gọi `sim.step()`.
+
+Estimate không hữu hạn hoặc timestamp sai gây `INVALID_LOCALIZATION`; bản đồ có thể giữ estimate hữu hạn gần nhất/ô home với trạng thái invalid để hiển thị. Giá trị này không trở thành localization hợp lệ, và không lấy ground truth để sửa estimate. Timed mode latch lỗi và phanh theo profile; atomic mode dừng và giữ quyền bị chặn.
 
 ## Xử lý lỗi
 
