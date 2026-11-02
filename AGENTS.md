@@ -1,616 +1,583 @@
-# AGENTS.md — SignalNED Engineering Rules
+# AGENTS.md — UWB Warehouse Fleet Engineering Rules
 
 ## Purpose and scope
 
-These instructions apply to all Codex-generated or Codex-modified code in this repository, including Python, C, JavaScript, Bash, and POSIX shell scripts. Optimize for correctness, maintainability, reviewability, extensibility, and safe integration with existing SignalNED components. Follow more specific project documentation and subsystem `AGENTS.md` files when present; do not silently override existing public interfaces or established conventions.
+These instructions apply to all Codex-generated or Codex-modified source, configuration, scripts, and technical documentation in this CoppeliaSim warehouse fleet repository. The current stack is Python, Lua, Bash, and browser JavaScript with HTML/CSS/SVG; JSON defines warehouse, robot, and scenario configuration. Preserve correctness, maintainability, reviewability, and compatibility with existing components.
+
+Follow more specific subsystem `AGENTS.md` files when present. Read `README.md` for operating workflows and `algorithm/algorithms.md` for the implemented algorithms. `docs/IMPLEMENTATION.md` and `docs/VALIDATION.md` describe the atomic baseline; `docs/PARALLEL_VALIDATION.md` records timed-mode validation. Historical reports are evidence for their recorded runs, not proof that subsequent changes pass. If documents and implementation disagree on a material contract, investigate and clarify rather than silently choosing new behavior.
+
+These rules guide new and modified code; they do not authorize a repository-wide refactor. Existing compressed code is not a formatting convention to copy. No C/C++, TypeScript, ROS 2, embedded firmware, or hardware implementation is currently part of the source stack; add appropriate safeguards if such work is explicitly introduced.
+
+Examples illustrate design and formatting unless identified as executable checks. Proposed file layouts and helper names are not claims that those files or APIs already exist. Numeric examples are not new simulation requirements.
 
 ## 1. Naming conventions
 
 **Examples — naming (BAD → GOOD):**
 
 ```python
-# BAD: Ambiguous subject, missing units, and vague action.
-t = 60
+# BAD: Ambiguous subject and missing units.
+t = 0.3
+
 def process(data): ...
 
-# GOOD: Subject + property (+ unit); action + object.
-mqtt_heartbeat_interval_s = 60
-def publish_mqtt_heartbeat(device_id: str) -> None: ...
-```
+# GOOD: Subject + property + unit; action + object.
+command_timeout_s = robot_config["command_timeout_s"]
 
-```c
-/* BAD */
-int x;
-int do_it(void);
-
-/* GOOD */
-uint32_t eeg_sample_count;
-int validate_eeg_frame(const uint8_t *frame, size_t frame_size_bytes);
+def validate_robot_count(robot_count: int) -> None: ...
 ```
 
 ```javascript
 // BAD
-const status = 'connected';
+const status = 'QUEUED';
 function send(data) { /* ... */ }
 
-// GOOD: S_V meaning; idiomatic JavaScript camelCase.
-const mqttConnectionStatus = 'connected';
-function publishEegPacket(eegPacket) { /* ... */ }
+// GOOD: camelCase locally; preserve backend field names at the API boundary.
+const commandStatus = receipt.status;
+const robotSpeedMps = robotState.speed_mps;
+function renderRobotState(robotState) { /* ... */ }
+```
+
+```lua
+-- GOOD: Descriptive new local names; preserve simulator callback names.
+local command_age_s = sim.getSimulationTime() - received
+local is_command_fresh = command_age_s <= settings.command_timeout_s
+
+function sysCall_beforeSimulation()
+    commands = {}
+end
 ```
 
 ```bash
-# GOOD: Shell function and variable names.
-modem_retry_count=0
-check_modem_registration() { :; }
+# GOOD: Existing shell filenames use underscores; do not rename for style alone.
+scenario_name="${1:-demo}"
+check_simulator_path() { :; }
 ```
 
-**Naming decision rule:** prefer established public API identifiers over renaming for style. `S_V` means **Subject + Value/Property**, not necessarily exactly two words. Never prefix every local name mechanically.
-
-
-- Choose descriptive, unambiguous English names. Avoid vague names such as `data`, `temp`, `handle`, or `process` when a more specific name is available.
-- Name functions by their intent, normally **verb + object + optional context**: `validate_eeg_packet`, `publish_mqtt_heartbeat`, `read_adc_register`. Predicate functions should use `is_`, `has_`, or `can_` (or `is`, `has`, `can` in JavaScript).
-- Use `snake_case` for Python/C/Shell functions and `camelCase` for JavaScript functions. Follow existing platform APIs and externally mandated identifiers when integration requires them.
-- Use the project-specific **S_V (Subject_Value)** principle for variables: include the subject/owner and its state, measurement, or property (for example, `device_status`, `mqtt_connection_state`, `eeg_sample_rate_hz`). In JavaScript write the equivalent `deviceStatus`, `mqttConnectionState`, `eegSampleRateHz`.
-- The S_V principle is semantic, not a mandatory two-token spelling. Add context/units when useful. Do not rename established interfaces or use misleading prefixes just to satisfy a pattern.
-- Use conventional names for class/type identifiers, constants, required framework parameters, and standard short loop indices when clearer.
-- Python: modules/functions/variables `snake_case`, classes `PascalCase`, constants `UPPER_SNAKE_CASE` (PEP 8).
-- C: files/functions/variables `snake_case`; macros `UPPER_SNAKE_CASE`; document any public module prefix. Avoid identifiers reserved by the compiler or C standard.
-- JavaScript: functions/variables `camelCase`, classes `PascalCase`, stable module constants `UPPER_SNAKE_CASE` when appropriate; preserve established API field names.
-- Shell: files normally `kebab-case.sh` or existing repo style; functions/local variables `snake_case`; exported environment variables `UPPER_SNAKE_CASE`.
-- Keep filenames descriptive of their module responsibility. Keep one primary responsibility per module/file where practical.
+- Use descriptive English names and the **S_V (Subject_Value)** principle: include the owner/subject and its property, measurement, or state. S_V is semantic, not a mandatory two-token spelling or a mechanical prefix.
+- Name functions by intent: verb + object + optional context. Prefer `is_`, `has_`, `can_` for Python/Lua predicates and `is`, `has`, `can` for JavaScript predicates.
+- Python: `snake_case` modules/functions/variables, `PascalCase` classes, `UPPER_SNAKE_CASE` constants.
+- Lua: prefer `snake_case` for new internal helpers/locals and descriptive uppercase names for constants. Preserve existing integration names, including `sysCall_*` and RPC entry points. Avoid unrelated renames of existing locals.
+- JavaScript: `camelCase` functions/variables, `PascalCase` classes, uppercase shared constants where appropriate. Preserve JSON/API keys such as `payload_kg` and `command_id`.
+- Bash: `snake_case` functions/local variables and uppercase exported environment variables. Preserve established filenames such as `run_demo.sh`.
+- HTML/CSS: use meaningful IDs and class names, normally `kebab-case` for new names. Keep selectors synchronized with JavaScript; do not rename existing IDs without updating callers.
+- Prefer units such as `_m`, `_s`, `_ms`, `_mps`, `_mps2`, `_kg`, `_rad`, `_radps` when useful. Document units and reference frames for established fields that cannot be renamed.
+- Preserve public identifiers, required framework names, conventional mathematical symbols, and ordinary loop indices when clearer. Never rename an API solely to satisfy style.
 
 ## 2. Technical documentation
 
-**Examples — technical API documentation:**
-
-```c
-/**
- * @file eeg_frame.c
- * @brief Validate and decode EEG acquisition frames.
- */
-
-/**
- * @brief Check the size and header of one EEG frame.
- * @param frame Pointer to received bytes; must not be NULL.
- * @param frame_size_bytes Number of accessible bytes in frame.
- * @return true if the frame satisfies the configured format; otherwise false.
- * @note Does not read beyond frame_size_bytes or modify frame.
- */
-bool validate_eeg_frame(const uint8_t *frame, size_t frame_size_bytes);
-```
+**Examples — document the actual contract:**
 
 ```python
-"""MQTT heartbeat publishing for SignalNED devices."""
+"""HTTP dashboard: request threads enqueue; the simulation thread applies commands."""
 
-def publish_mqtt_heartbeat(device_id: str) -> None:
-    """Publish one heartbeat for the specified device.
+
+def validate_robot_count(robot_count: int) -> None:
+    """Validate the requested fleet size against the saved scene capacity.
 
     Args:
-        device_id: Device identifier used by the configured topic builder.
+        robot_count: Number of active robots requested by the scenario.
 
     Raises:
-        MqttPublishError: If the broker rejects or times out the publish.
+        ValueError: If the count is outside the supported scene capacity.
     """
 ```
 
 ```javascript
 /**
- * Publish a validated EEG packet to the configured transport.
- * @param {Uint8Array} eegPacket - Encoded EEG payload bytes.
- * @returns {Promise<void>} Resolves only after the transport accepts the send.
- * @throws {Error} On validation or transport failure.
+ * Render the backend receipt for one submitted command.
+ * @param {{status: string, error?: string}} commandReceipt - Backend receipt.
+ * @returns {void}
+ * APPLIED means the command was applied; it does not mean the task completed.
  */
-async function publishEegPacket(eegPacket) { /* ... */ }
+function renderCommandReceipt(commandReceipt) { /* ... */ }
+```
+
+```lua
+-- snapshot
+-- Return simulator time in seconds, robot world poses {x_m, y_m, yaw_rad},
+-- proximity distances, and native collision pairs through the bridge RPC.
+-- Python decodes Lua array entries into zero-based sequences.
+function snapshot()
+    -- Existing implementation belongs here.
+end
 ```
 
 ```bash
-# check_modem_registration
-# Check the modem's registration state with the configured AT interface.
-# Returns: 0 when registered; nonzero on timeout, command failure, or no service.
-check_modem_registration() { :; }
+# check_simulator_path
+# Args: $1 = CoppeliaSim installation directory.
+# Returns: 0 if coppeliaSim.sh is executable; 1 otherwise. Does not launch it.
+check_simulator_path() {
+    [[ -x "$1/coppeliaSim.sh" ]]
+}
 ```
 
-Document *actual* contract behavior, not an assumed ACK, network guarantee, sampling rate, or undocumented device property.
-
-
-- Add a concise file/module header describing purpose, responsibilities, important dependencies, and relevant constraints. Keep it accurate after edits.
-- C: use Doxygen for nontrivial public functions and modules (`@file`, `@brief`, `@param`, `@return`, and `@note`/`@warning` when needed). Describe units, ownership, preconditions, side effects, error behavior, and thread/interrupt safety when relevant.
-- Python: use standard docstrings (PEP 257), with Args/Returns/Raises sections for nontrivial interfaces. Do not force C-style Doxygen syntax into Python.
-- JavaScript: use JSDoc (`@param`, `@returns`, `@throws`) for exported or nontrivial functions; document async behavior and data shapes when useful.
-- Shell: use a concise header and function comments describing arguments, outputs, exit statuses, dependencies, and side effects. Shell documentation does not require Doxygen syntax.
-- Documentation must be technical, specific, concise, and consistent with actual behavior. Never claim testing or guarantees that have not been verified.
+- Add a concise file/module header describing purpose, important dependencies, and constraints. For HTML/CSS use short comments where useful; document JSON schemas/meaning in adjacent documentation because JSON does not support comments.
+- Python: use PEP 257 docstrings, with Args/Returns/Raises for nontrivial interfaces. JavaScript: use JSDoc for exported or nontrivial functions. Lua/Shell: describe arguments, return values, side effects, lifecycle, and errors in concise comments.
+- Document units, world/body reference frames, timestamps, table/vector layouts, state ownership, and error behavior at integration boundaries.
+- Explain whether an operation enqueues a command, applies it, or completes a task. Never imply an HTTP acknowledgment guarantees task completion.
+- Keep documentation consistent with actual behavior. Do not claim physical braking, traction, UWB RF fidelity, browser validation, or hardware safety from a kinematic simulation.
 
 ## 3. Meaningful code comments
 
 **Examples — explain intent and constraints, not syntax:**
 
 ```python
-# BAD: Repeats the statement without adding information.
-# Increment the count.
-eeg_frame_count += 1
+# BAD: Repeats the statement.
+# Drain commands.
+dashboard.drain(fleet)
 
-# GOOD: The same block needs only one comment when the reason matters.
-# Reject gaps before publishing to avoid presenting discontinuous samples as one frame.
-if eeg_sequence_number != expected_sequence_number:
-    raise EegSequenceError("Missing EEG frame")
-
-expected_sequence_number += 1
+# GOOD: Explain the ownership boundary.
+# Apply queued HTTP commands on the simulation thread before advancing fleet state.
+dashboard.drain(fleet)
 ```
 
-```c
-/* GOOD: Explain a hardware ordering constraint only when verified in its manual. */
-/* Clear the documented pending status before enabling this interrupt. */
-clear_adc_pending_status();
-enable_adc_data_ready_interrupt();
+```lua
+-- Use simulation time so the watchdog follows the same clock as actuation.
+local command_age_s = sim.getSimulationTime() - received
 ```
 
-Avoid comments that assert a hardware ordering rule until it has been checked against the relevant reference manual.
+```javascript
+// SVG y increases downward; negate world y so warehouse +y appears upward.
+const robotScreenY = -robotPose[1] * mapUnitsPerMeter;
+```
 
-
-- Comment non-obvious lines or logical blocks where intent, invariants, hardware behavior, concurrency, timing, protocol format, failure handling, or workaround reasoning would otherwise be unclear.
-- Prefer short English comments **above** the relevant statement/block; keep the comment immediately adjacent to the code it explains.
-- Avoid line-by-line narration of self-explanatory statements and avoid stale or redundant comments. Group closely related statements under one meaningful block comment.
-- For hardware register access, state the peripheral, register/bit meaning, required ordering, and reference-manual assumptions when known.
-- Mark unresolved issues with actionable `TODO` comments that include the missing information; do not use TODOs to conceal unimplemented required behavior.
+- Comment non-obvious invariants, concurrency, timing, coordinate conversions, uncertainty handling, protocol layouts, and recovery behavior.
+- Prefer short English comments above the relevant block. Avoid narration, stale comments, and comments asserting unverified simulator behavior.
+- Explain ground-truth access by its actual role: sensor generation, explicitly selected L0 localization, display comparison, or independent evaluation.
+- Mark unresolved work with actionable TODOs identifying missing information. Do not use TODOs to conceal required behavior.
 
 ## 4. Formatting and whitespace
 
-**Examples — group steps by responsibility:**
-
-```python
-# BAD: No visual separation between validation, conversion, and I/O.
-if not eeg_packet: raise ValueError("empty")
-eeg_payload = encode_eeg_packet(eeg_packet)
-mqtt_client.publish(eeg_topic, eeg_payload)
-logging.info("EEG packet published")
-
-# GOOD: One coherent block per phase.
-if not eeg_packet:
-    raise ValueError("Empty EEG packet")
-
-# Encode the validated measurement before transport.
-eeg_payload = encode_eeg_packet(eeg_packet)
-
-mqtt_client.publish(eeg_topic, eeg_payload)
-logging.info("EEG packet publish requested")
-```
-
-Do **not** insert a blank line between each parameter assignment or tightly related register operation merely for visual spacing.
-
-
-- Separate imports/includes, constants, types, helpers, and public APIs into readable sections.
-- Use blank lines between logical blocks: validation, initialization, processing, I/O, cleanup, and return paths. Keep tightly related statements together.
-- Do not insert blank lines between every statement; whitespace should communicate structure.
-- Keep indentation consistent with the language and existing repository style. Avoid deeply nested branches by using guard clauses and small helpers.
-- Use existing formatters/linters when configured. Do not introduce unrelated formatting churn into focused changes.
-
-## 5. Architecture, modularity, and integration
-
-**Examples — isolate acquisition, processing, and transport:**
-
-```text
-BAD:  eeg_reader.py → reads SPI + decodes samples + owns AWS credentials + publishes MQTT
-GOOD: adc_driver → eeg_decoder → eeg_workflow → mqtt_transport
-                                  (interfaces between layers)
-```
-
-```python
-# GOOD: Inject the transport so logic can be tested without AWS or a device.
-class EegUploadWorkflow:
-    def __init__(self, eeg_transport):
-        self.eeg_transport = eeg_transport
-
-    def upload_eeg_frame(self, eeg_frame: bytes) -> None:
-        validated_payload = validate_and_encode_eeg_frame(eeg_frame)
-        self.eeg_transport.publish(validated_payload)
-```
-
-Avoid introducing a broad plugin framework for a single fixed hardware backend; add an abstraction only when it simplifies testing or protects a real integration boundary.
-
-
-- Before a significant change, inspect the current architecture, contracts, call sites, build system, configuration, and test structure.
-- Respect separation of concerns: hardware/driver, platform abstraction, business logic, transport/protocol, application orchestration, and UI should remain decoupled where practical.
-- Keep interfaces explicit and stable. Prefer dependency injection or small abstractions to hard-coded globals and platform-specific assumptions.
-- Design for testability, replacement of hardware backends, future protocol changes, and clear failure recovery—without speculative overengineering.
-- Do not introduce dependencies, change on-wire protocol formats, MQTT topics, sampling rates, timing assumptions, persistence schema, or public APIs without justification and explicit authorization when behavior/compatibility could change.
-- For device-facing code, consider resource lifetime, concurrency, interrupt safety, timeouts, memory bounds, retries, disconnections, and recovery.
-
-## 6. Code organization and implementation quality
-
-**Examples — guard clauses and explicit errors:**
-
-```python
-# BAD: Nested logic, silently discards transport errors.
-def send_eeg_packet(eeg_packet, mqtt_client):
-    if eeg_packet:
-        if mqtt_client:
-            try:
-                mqtt_client.publish(eeg_packet)
-            except Exception:
-                pass
-
-# GOOD: Validate early; preserve the failure for the caller.
-def publish_eeg_packet(eeg_packet: bytes, mqtt_client) -> None:
-    if not eeg_packet:
-        raise ValueError("EEG packet must not be empty")
-
-    if mqtt_client is None:
-        raise ValueError("MQTT client is not configured")
-
-    mqtt_client.publish(eeg_packet)
-```
-
-```javascript
-// GOOD: Preserve units and handle the rejection explicitly.
-async function connectMqttClient(mqttClient, mqttConnectTimeoutMs) {
-  await mqttClient.connect({ timeout: mqttConnectTimeoutMs });
-}
-```
-
-
-- Make each function perform one coherent task; split it when responsibilities, branches, or side effects become difficult to review.
-- Validate external inputs and return meaningful error/status information. Do not swallow exceptions or silently ignore failure codes.
-- Centralize repeated logic and shared configuration. Avoid hidden state and duplicated protocol definitions.
-- Use explicit units in names (`_ms`, `_bytes`, `_hz`) and document conversions and ranges.
-- Preserve existing behavior unless change is explicitly requested. Limit diffs to the task scope.
-- Do not add speculative fallback paths that mask hardware, configuration, or service failures.
-
-## 7. Named constants; no unexplained magic numbers
-
-**Examples — use named, unit-aware constants:**
-
-```c
-/* BAD: The meaning of 60000 is unclear. */
-if (elapsed_ms > 60000U) { handle_timeout(); }
-
-/* GOOD: Named constant with the same unit as elapsed_ms. */
-#define MQTT_HEARTBEAT_TIMEOUT_MS (60000U)
-if (elapsed_ms > MQTT_HEARTBEAT_TIMEOUT_MS) { handle_timeout(); }
-```
+**Examples — readable blocks instead of compressed source:**
 
 ```python
 # BAD
-if elapsed_seconds > 60:
-    reconnect_mqtt()
+robot_count=scenario['robots'];adapter.start()
+if robot_count<1:raise ValueError('Invalid count')
 
-# GOOD: 60 seconds is an example policy, not an asserted device requirement.
-MQTT_HEARTBEAT_TIMEOUT_S = 60
-if elapsed_seconds > MQTT_HEARTBEAT_TIMEOUT_S:
-    reconnect_mqtt()
+# GOOD
+robot_count = scenario["robots"]
+if robot_count < 1:
+    raise ValueError("Robot count must be positive")
+
+adapter.start()
 ```
 
 ```javascript
-const MQTT_CONNECT_TIMEOUT_MS = 10_000;
-await connectMqttClient(mqttClient, MQTT_CONNECT_TIMEOUT_MS);
+// BAD
+const rows=document.querySelector('#rows');rows.replaceChildren();for(const robot of robots){renderRobot(robot)}
+
+// GOOD
+const robotRows = document.querySelector('#rows');
+robotRows.replaceChildren();
+
+for (const robotState of robots) {
+  renderRobot(robotState);
+}
 ```
 
-```bash
-readonly MODEM_REGISTRATION_TIMEOUT_S=30
+```css
+/* BAD: compressed authoring source */
+.grid{display:grid;gap:24px}button{font:inherit}
+
+/* GOOD: each rule and declaration is easy to review */
+.grid {
+  display: grid;
+  gap: 24px;
+}
+
+button {
+  font: inherit;
+}
 ```
 
-**Allowed literal:** `for (size_t index = 0; index < frame_count; ++index)` uses `0`/`1` as ordinary iteration mechanics. Avoid misusing `#define` for every number: a typed `const` or `enum` may be safer in C, and a configurable runtime value should not be hard-coded at all.
+- Do not compress multiple statements, branches, functions, or HTML sections onto one line. Keep normal loop syntax and short literal expressions where readable.
+- Separate dependencies, constants, types/state, helpers, public interfaces, and entry points. Use blank lines between logical phases, not every assignment.
+- Indent HTML nesting and expand CSS/JavaScript/Lua/Python blocks consistently. Keep tightly related statements together.
+- Use configured formatters/linters if available. Do not introduce a formatting toolchain or unrelated formatting churn as part of a focused change.
+- Generated/minified artifacts may use their generator's format; human-maintained source must remain readable. Apply these rules to edited areas without automatically reformatting every existing file.
 
+## 5. Architecture, modularity, and integration
 
-- Replace non-obvious numeric literals with clearly named constants and units, and cite their origin when relevant (datasheet, protocol, product requirement).
-- C: prefer typed constants or `enum` for ordinary values; use `#define` for preprocessor configuration, register masks, conditional compilation, and cases requiring compile-time macro semantics. Use parentheses for function-like macros; avoid macro side effects.
-- Python: use module-level `UPPER_SNAKE_CASE` constants or enums.
-- JavaScript: use `const` and descriptive names; `UPPER_SNAKE_CASE` is suitable for shared immutable configuration constants.
-- Shell: use named, preferably `readonly`, variables for configurable thresholds and timeouts.
-- Exceptions: obvious mathematical identities (`0`, `1`), straightforward indexes/loop increments, and literals whose meaning is fixed and self-evident may remain literal. Protocol-defined numeric identifiers still need documentation and usually a symbolic constant.
-- Do not arbitrarily change validated hardware or protocol values.
+**Example — preserve ownership and simulator boundaries:**
+
+```text
+HTTP thread → command queue → main simulation thread → fleet / scheduler
+                                                   → planning / robot / localization
+                                                   → adapter → Lua FleetBridge
+Simulator truth → sensor generation / independent evaluator
+
+BAD:  HTTP handler mutates fleet state or calls sim.step().
+GOOD: HTTP handler enqueues; Dashboard.drain() applies commands at tick boundaries.
+```
+
+- Inspect architecture, call sites, configuration, and tests before significant changes. Keep planning, fleet coordination, robot control, localization, transport, adapters, evaluation, and UI responsibilities distinct.
+- `main.py` owns simulation stepping; do not add competing stepping loops or run multiple fleet controllers against one simulator.
+- HTTP request threads enqueue commands and access synchronized snapshots/receipts. Apply fleet mutations on the simulation thread through the established drain boundary.
+- Keep algorithm modules independent of CoppeliaSim API calls. Preserve the consumed adapter contracts for both mock and CoppeliaSim backends; use small abstractions or dependency injection where useful.
+- Preserve **atomic** and **timed** coordination as distinct modes. Atomic retains route bundles and token-fenced release; timed uses trajectory reservations and a shared phase clock. Do not silently transfer release, timeout, pause, or scheduling semantics between modes.
+- Preserve the ground-truth boundary: L0 may explicitly use truth; noisy/range localization must not be corrected from evaluator truth. Simulator truth may generate sensors and independent metrics without becoming navigation feedback.
+- Distinguish **simulation time**, **phase time**, and **wall-clock time**. Use the clock required by the contract; do not replace simulation-age checks with wall-clock checks or assume phase seconds equal simulation seconds during slowdown.
+- Document world/body frames and vector order. Preserve conversions at adapter/bridge/rendering boundaries and test them when changed.
+- Do not change API fields, bridge RPC layouts, scene object paths, reservation semantics, timing, config schemas, or dependencies without justification and explicit authorization when compatibility or behavior could change.
+
+**Examples — clock and localization mistakes to avoid:**
+
+```text
+BAD:  Compare an HTTP receipt's wall-clock timestamp to simulation time.
+GOOD: Compare timestamps from the same documented clock; convert explicitly if needed.
+
+BAD:  Replace an uncertain L2 estimate with simulator truth so tracking tests pass.
+GOOD: Preserve the estimate and follow the configured validity/fault policy.
+```
+
+## 6. Code organization and implementation quality
+
+**Example — separate dashboard responsibilities:**
+
+```text
+BAD:  index.html contains markup, a large <style>, and all application JavaScript.
+
+GOOD target layout:
+dashboard/
+├── index.html       # Semantic structure, forms, table, map container
+├── styles.css       # Base styles, layout, components, responsive rules
+└── app.js           # API calls, rendering, events, initialization
+```
+
+```html
+<!-- index.html: reference separately maintained assets. -->
+<head>
+  <meta charset="utf-8">
+  <title>Warehouse Fleet</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+```
+
+This is a target organization, not a claim that the existing dashboard has already been split. When implementing the split, update `tools/dashboard.py` to serve the explicit assets with correct content types and test their routes. Do not expose arbitrary filesystem paths through a generic static-file handler.
+
+- Give every file one primary responsibility. Separate HTML structure, CSS presentation, and JavaScript application behavior into files by default. Avoid inline event handlers and large inline style/script blocks.
+- Organize HTML by page sections; CSS by base/layout/components/responsive rules; JavaScript by dependencies/constants, API helpers, rendering, events, and initialization. Split further only when responsibilities justify it.
+- Apply the same responsibility-based organization to Python, Lua, and Bash. Avoid both monolithic functions and mechanical fragmentation into many tiny modules. Do not impose arbitrary file-length limits.
+- Separating files must also improve readability within them; moving compressed code unchanged is insufficient.
+- Validate external inputs early, keep backend validation authoritative, and propagate meaningful errors. Reject nonfinite or out-of-range measurements/configuration as the confirmed contract requires.
+- Centralize repeated logic/configuration. Avoid hidden state and duplicated protocol definitions. Do not add fallback paths that disguise configuration, simulator, or service failures.
+- Preserve behavior during structural refactors. Do not change polling cadence, API payloads, safety thresholds, or scheduling semantics incidentally.
+
+**Example — validate before side effects:**
+
+```python
+# BAD: Start the simulator before discovering invalid configuration.
+adapter.start()
+validate_robot_count(robot_count)
+
+# GOOD: Reject invalid configuration before simulator side effects.
+validate_robot_count(robot_count)
+adapter.start()
+```
+
+## 7. Named constants; no unexplained magic numbers
+
+**Examples — preserve configuration and explain fixed conversions:**
+
+```python
+# BAD: A new literal silently replaces the configured watchdog timeout.
+command_timeout_s = 1.0
+
+# GOOD: Retain the source of truth.
+command_timeout_s = robot_config["command_timeout_s"]
+```
+
+```javascript
+// Existing dashboard polling cadence, expressed in milliseconds.
+const STATE_POLL_INTERVAL_MS = 500;
+setInterval(updateState, STATE_POLL_INTERVAL_MS);
+```
+
+```lua
+-- Convert simulator yaw radians to degrees only for a degree-based display.
+local DEGREES_PER_RADIAN = 180 / math.pi
+```
+
+- Name non-obvious constants and include units. Explain their origin: configuration, mathematical identity, protocol, algorithm, or documented simulation assumption.
+- Prefer config values for runtime policy; do not duplicate JSON defaults across Python, Lua, and JavaScript without an explicit need and synchronization strategy.
+- Python: module-level uppercase constants or enums. JavaScript: `const`, uppercase for shared constants. Lua: local named constants. Bash: named variables, `readonly` where appropriate.
+- Obvious identities, indexes, and ordinary loop increments may remain literal. Do not extract every `0` or `1` into a constant.
+- Never relax uncertainty, tracking, clearance, speed, or timeout thresholds merely to obtain passing results. A parameter change needs the same reasoning and verification as an algorithm change.
 
 ## 8. Clarification and decision policy — mandatory
 
-**Examples — ask before implementing an unspecified contract:**
+**Examples — investigate existing contracts before asking:**
 
 ```text
-BAD: "The EEG sample rate is probably 1000 Hz; I will hard-code it."
-GOOD: "Which sample rate is required by the current ADC configuration,
-       and where is the source of truth (register configuration or contract)?"
+BAD:  "Timed mode can probably release reservations like the atomic baseline."
+GOOD: Read the relevant implementation and algorithms.md. If release behavior is
+      still unspecified for the requested change, ask which contract must apply.
 
-BAD: "I will retry MQTT publishing every second forever."
-GOOD: "Should failed EEG packets be retried? If yes, what are the retry
-       limit, backoff, ordering, expiry, and duplicate-handling requirements?"
+BAD:  "Increase tracking_envelope_m until the collision scenario passes."
+GOOD: Identify whether the failure is localization, tracking, or an invalid
+      assumption; clarify a required threshold change before implementing it.
 ```
 
-**Codex response template when blocked:**
+- Do not guess about material requirements affecting correctness, data integrity, compatibility, security, timing, or safety behavior. Inspect available code/configuration/documentation first; stop only the affected decision if it remains unresolved.
+- Ask specific questions for unknown RPC layouts, reference frames, clock semantics, retry/order policies, reservation release, config schemas, or fault recovery. Wait before implementing that decision.
+- Distinguish confirmed facts from assumptions. Do not invent simulator APIs, device capabilities, physical measurements, production values, or test outcomes.
+- Follow established conventions for minor reversible choices without blocking work. Continue independent, unambiguous work while a material question is pending.
+
+**Response template when blocked:**
 
 ```text
 Blocked decision: <specific unknown>
 Impact: <what could break>
-Question: <one concrete decision requested from developer>
-Safe work completed: <only if applicable>
+Question: <one concrete decision requested from the developer>
+Safe work completed: <if applicable>
 ```
-
-Do not ask about trivial formatting already settled by these rules; stop only the part whose correctness depends on the unanswered requirement.
-
-
-- **Do not guess about material requirements.** If ambiguity affects correctness, hardware safety, data integrity, API compatibility, security, timing, protocol behavior, or test expectations, STOP the affected implementation and ask the developer specific, concise questions. Wait for clarification before proceeding with that decision.
-- Examples: unknown EEG frame layout, register bit meanings, ADC sampling rate, MQTT topic/payload contract, storage schema, modem power sequence, or expected retry policy.
-- Distinguish confirmed facts from assumptions and document sources. Do not invent registers, APIs, device capabilities, production values, or test results.
-- For minor, reversible stylistic choices with no behavioral impact, follow existing project conventions without blocking work.
-- If independent, unambiguous parts can be completed safely, complete those parts and clearly identify what remains blocked.
 
 ## 9. Tests and workflow verification — mandatory
 
-**Examples — positive, negative, and boundary tests:**
+**Example — test the confirmed atomic release contract with pytest:**
 
 ```python
-import unittest
-from unittest.mock import Mock
+from fleet.reservation_table import ReservationTable
 
-class TestEegUploadWorkflow(unittest.TestCase):
-    def test_valid_frame_publishes_once(self):
-        eeg_transport = Mock()
-        eeg_workflow = EegUploadWorkflow(eeg_transport)
-        eeg_workflow.upload_eeg_frame(build_valid_test_frame())
-        eeg_transport.publish.assert_called_once()
 
-    def test_invalid_frame_is_not_published(self):
-        eeg_transport = Mock()
-        eeg_workflow = EegUploadWorkflow(eeg_transport)
-        with self.assertRaises(EegFrameError):
-            eeg_workflow.upload_eeg_frame(b"invalid")
-        eeg_transport.publish.assert_not_called()
+def test_stale_release_preserves_current_reservation():
+    reservation_table = ReservationTable()
+    reservation_token = reservation_table.acquire("AMR_01", {"node:X"})
+
+    assert reservation_token is not None
+    assert not reservation_table.release("AMR_01", "old-token", clear=True)
+    assert reservation_table.valid("AMR_01", reservation_token)
+
+
+def test_release_requires_clearance():
+    reservation_table = ReservationTable()
+    reservation_token = reservation_table.acquire("AMR_01", {"node:X"})
+
+    assert reservation_token is not None
+    assert not reservation_table.release("AMR_01", reservation_token, clear=False)
+    assert reservation_table.valid("AMR_01", reservation_token)
+    assert reservation_table.release("AMR_01", reservation_token, clear=True)
+    assert not reservation_table.valid("AMR_01", reservation_token)
 ```
 
-The snippet is a **test design illustration**, not executable standalone code; `build_valid_test_frame`, `validate_and_encode_eeg_frame`, and `EegFrameError` must be implemented using the **confirmed** EEG frame contract.
+This example uses the current `ReservationTable` API and synthetic resource names. It can be collected by pytest from a test module; it does not verify simulator geometry or timed reservations. Extend tests using confirmed contracts, not invented fixture APIs.
 
-**Workflow test matrix (adapt to confirmed requirements):**
+**Workflow test matrix — select cases affected by the change:**
 
-| Scenario | Expected assertion |
+| Area | Expected assertion |
 | --- | --- |
-| Network becomes available | One check-connection event after activation, if contract requires it |
-| Connected and timer reaches heartbeat deadline | Heartbeat emitted at configured cadence |
-| EEG frame passes validation | Exactly the expected publish attempt/payload |
-| Invalid EEG frame | Rejected; no publish |
-| MQTT disconnects during upload | Explicit error or approved queue/retry path |
-| Duplicate or reordered frame | Behavior matches the documented deduplication/order contract |
-| Restart with pending data | Persistence/recovery follows confirmed requirements |
+| Graph/routing | Valid path, unreachable destination, and geometry constraints |
+| Atomic reservation | Head-on exclusion, FIFO, stale/duplicate token rejection, timeout retaining locks |
+| Timed reservation | Between-sample conflicts, trajectory endpoints, tracking envelope, concurrent missions |
+| Localization | Seeded measurements, dropout/staleness/uncertainty, no truth correction |
+| ACC/load/braking | Applicable speed/payload bounds, gap response, profile limits, fault behavior |
+| Transport | Delay/loss/duplicate behavior and confirmed ordering/retry policy |
+| Dashboard | Invalid input, bounded queue, HTTP receipt, application on simulation thread |
+| Pause/resume | Mode-specific slowdown/resume; resume does not clear a latched timed fault |
+| Lua bridge | RPC layouts, coordinate conversion, watchdog, startup/reset/cleanup |
+| Static assets/UI | HTML/CSS/JS routes and content types, interactions, responsive layout |
+| Launcher | Missing executable, occupied port, failed child, cleanup limited to owned processes |
+
+- For functional changes, add/update focused positive, negative, boundary, and failure-path tests. Use pytest, the existing framework; do not introduce a new framework without justification.
+- Prefer controlled clocks, seeded inputs, mocks/fakes, and deterministic assertions. Check relevant atomic/timed paths when shared code changes.
+- Scale validation to impact: documentation-only edits need document checks; pure logic changes need focused tests; adapter/bridge/scene changes need relevant CoppeliaSim verification when available.
+- Mock results do not substitute for CoppeliaSim evidence. Syntax checks and HTTP tests do not prove browser layout or click behavior. Report unavailable simulator/browser/hardware verification explicitly.
+- Run appropriate existing checks. Do not add a frontend build/test framework solely for a small asset split; use available tools and justify new dependencies.
+- Report exact commands and actual results. Historical report counts are not the current test count. Never write PASS for an example, unexecuted command, or unrelated old report.
+
+**Example commands — run only the checks appropriate to the change:**
 
 ```bash
-# Example commands; adjust module paths to the current repository.
-python3 -m compileall src tests
-python3 -m unittest discover -s tests -p 'test_*.py' -v
-bash -n scripts/check-modem.sh
+.venv/bin/python -m pytest -q
+.venv/bin/python -m compileall main.py adapters communication fleet localization planning robot tools tests
+bash -n setup.sh run_demo.sh open_project.sh
 # If installed:
-shellcheck scripts/check-modem.sh
+shellcheck setup.sh run_demo.sh open_project.sh
+
+# New report name: do not overwrite a historical acceptance report.
+.venv/bin/python tools/run_suite.py --backend mock --scenarios demo demo_legacy tc04_head_on tc05_obstacle tc07_transport --seeds 42 --report results/review_mock.json
+
+# Requires an available CoppeliaSim installation and GUI environment.
+.venv/bin/python tools/with_sim.py --gui -- .venv/bin/python tools/run_suite.py --backend coppelia --scenarios demo --seeds 42 --report results/review_coppelia.json
 ```
-
-Report real outcomes separately from planned tests; never write “PASS” merely because a test example exists.
-
-
-- For every functional change, add or update focused tests that demonstrate expected behavior, edge cases, invalid inputs, error paths, timeouts, and recovery where applicable.
-- Test at appropriate levels: unit tests for pure logic, mocks/fakes for hardware or network interfaces, integration tests for module interactions, and end-to-end/workflow tests for critical paths.
-- For SignalNED workflows, cover applicable paths such as connectivity initialization, MQTT check-connection, periodic heartbeat, EEG capture/frame validation, data upload, reconnection, duplicate handling, queue/buffer behavior, and shutdown/restart. Confirm expected contracts before encoding them as tests.
-- Include negative-path tests: missing hardware, malformed frames, network loss, partial writes, invalid configuration, boundary values, and resource cleanup as relevant.
-- Prefer deterministic tests with controlled clocks, seeded inputs, and mocked external services. Hardware-in-the-loop tests must be clearly identified and must not be claimed as run unless real hardware was used.
-- Run the relevant existing tests and linters when the environment supports them. Never claim tests passed without actually executing them.
-- Report exact test commands and outcomes. If tests cannot run, state the blocker and what remains unverified.
 
 ## 10. Language-specific safeguards
 
-**Examples — language-specific hazards:**
+### Python
 
-**Python — no mutable default state:**
+- Follow PEP 8/257; add type hints to new/modified public interfaces where practical. Use context managers and avoid mutable defaults.
+- Catch specific exceptions, preserve context, and make timeout/retry behavior explicit. Ensure cleanup runs on errors and interruption without hiding the primary failure.
+- Keep HTTP concurrency synchronized and fleet mutation on the simulation thread. Avoid importing simulator dependencies into pure algorithm modules.
 
 ```python
-# BAD
-# def append_eeg_frame(eeg_frame, frame_buffer=[]): ...
+# BAD: Shared mutable default.
+# def append_robot_id(robot_id, robot_ids=[]): ...
 
-# GOOD
-def append_eeg_frame(eeg_frame: bytes, frame_buffer: list[bytes] | None = None):
-    if frame_buffer is None:
-        frame_buffer = []
-    frame_buffer.append(eeg_frame)
-    return frame_buffer
+# GOOD: Each default call owns its list.
+def append_robot_id(robot_id: str, robot_ids: list[str] | None = None) -> list[str]:
+    if robot_ids is None:
+        robot_ids = []
+    robot_ids.append(robot_id)
+    return robot_ids
 ```
 
-**C — `volatile` is for MMIO, not a concurrency lock:**
+### Lua / CoppeliaSim bridge
 
-```c
-/* Illustration only: address and bit definitions MUST come from the SoC manual. */
-#define ADC_STATUS_REGISTER_ADDR (0x00000000UL) /* PLACEHOLDER: never deploy */
-/* BAD: Do not deploy a fabricated hardware address. */
-/* GOOD pattern once verified: volatile-qualified MMIO register pointer. */
-/* volatile const uint32_t *adc_status = (volatile const uint32_t *)VERIFIED_ADC_STATUS_ADDR; */
+- Use `local` by default. Globals must be intentional simulator callbacks, RPC entry points, or documented shared state; do not change existing callback/RPC visibility for style.
+- Preserve lifecycle behavior, command reset, watchdog clock, and cleanup of owned UI/drawing resources. Avoid blocking waits in simulation callbacks.
+- Document table shapes, missing-command behavior, and Lua one-based indexing versus Python zero-based indexing. Preserve world/body conversions and wheel order.
+- Verify APIs against the installed simulator version and relevant official documentation when needed. Do not invent `sim`/`simUI` functions.
+
+```lua
+-- BAD: Accidental global state for a temporary measurement.
+command_age_s = sim.getSimulationTime() - received
+
+-- GOOD: Temporary measurement stays local; required callback stays global.
+local command_age_s = sim.getSimulationTime() - received
+
+function sysCall_beforeSimulation()
+    commands = {}
+    -- Existing timestamp reset policy must also be preserved.
+end
 ```
-
-For real driver code, use the platform's verified register map and synchronization primitives; never copy the placeholder as an actual address.
-
-**JavaScript — handle rejected promises:**
-
-```javascript
-// BAD
-// mqttClient.publish(packet);
-
-// GOOD (when publish returns a Promise in the selected library)
-try {
-  await mqttClient.publish(packet);
-} catch (transportError) {
-  reportMqttPublishFailure(transportError);
-  throw transportError;
-}
-```
-
-**Shell — quote paths and stop on failed file operations:**
-
-```bash
-# BAD: Splits paths containing spaces.
-# rm -rf $output_dir
-
-# GOOD: Validate the target and quote the expansion.
-if [[ -z "${output_dir:-}" || "$output_dir" == "/" ]]; then
-    printf '%s\n' 'Invalid output directory' >&2
-    exit 1
-fi
-rm -rf -- "$output_dir"
-```
-
-Even this guard is not sufficient for arbitrary untrusted paths; restrict destructive operations to known, project-owned build directories and verify canonical paths where needed.
-
-
-### Python
-- Follow PEP 8 and PEP 257. Prefer type hints for new/modified public interfaces. Use context managers for resources; avoid mutable default arguments.
-- Catch specific exceptions; preserve traceback/context; apply clear timeout and retry policies.
-- Use `pytest` or `unittest` consistent with the repository. Do not introduce a new framework without reason.
-
-### C / embedded and Linux interfaces
-- Follow the compiler/toolchain settings and existing C standard. Prefer `stdint.h` types for protocol and register widths.
-- Apply `volatile` to memory-mapped I/O as required, not as a replacement for synchronization or atomicity.
-- Validate pointer, buffer size, index, endian, alignment, ownership, and lifetime assumptions.
-- Check return codes and consider ISR constraints, data races, undefined behavior, and memory/resource bounds.
-- Where applicable, follow project-selected MISRA C rules; do not claim compliance without an actual check.
 
 ### JavaScript
-- Follow the repository's lint rules and established module system. Prefer `const`, use `let` when reassignment is necessary, avoid `var`.
-- Handle rejected promises and async errors; validate inbound messages and distinguish network errors from data errors.
-- Use the repository's test framework (for example, Jest or Vitest if already configured).
 
-### Bash / POSIX shell
-- Match the actual interpreter in the shebang; do not assume Bash-only syntax in `/bin/sh` scripts.
-- Quote expansions and paths, check exit statuses, and avoid dangerous unguarded `rm`, `sudo`, or broad file operations.
-- Use `set -euo pipefail` only where Bash semantics and the script's error-handling design make it appropriate; do not apply it blindly to POSIX `sh`.
-- Use ShellCheck and `bash -n` / `sh -n` when available; test successful and failing command paths.
+- Prefer `const`, use `let` for reassignment, avoid `var`. Keep static imports at the top if modules are used; do not adopt a framework/bundler without a justified requirement.
+- Handle rejected promises, non-success HTTP status, and invalid response shapes. Distinguish network/server errors from command rejection.
+- Use `textContent`/DOM APIs for dynamic labels and values. Avoid interpolating untrusted task/robot/error strings into `innerHTML`.
+- Preserve receipt semantics and polling behavior. A failed state request must not display stale information as a confirmed live update.
+
+```javascript
+// BAD: fetch resolves even when the server returns an HTTP error.
+const commandReceipt = await (await fetch('/api/tasks', requestOptions)).json();
+
+// GOOD: Check status; let the caller display the rejection or network error.
+const commandResponse = await fetch('/api/tasks', requestOptions);
+const commandReceipt = await commandResponse.json();
+if (!commandResponse.ok) {
+  throw new Error(commandReceipt.error || 'Task submission failed');
+}
+// Display the receipt; do not mark the task completed here.
+```
+
+### HTML / CSS / SVG
+
+- Keep markup semantic, nested, and readable. Associate labels with inputs, use appropriate button types, and expose command feedback through a status region.
+- Keep CSS in a separate stylesheet, group rules by purpose, and support narrow viewports. Preserve visible keyboard focus and readable labels; do not communicate critical state through color alone.
+- Keep JavaScript in separate files with external script references. Preserve DOM readiness through `defer` or an explicit module/lifecycle strategy.
+- Document SVG coordinate scaling/y inversion and distinguish estimate from optional ground-truth overlays.
+
+```html
+<!-- GOOD: Associated label, explicit action type, accessible feedback. -->
+<label for="payload">Payload (kg)</label>
+<input id="payload" name="payload_kg" type="number" min="0" required>
+<button id="pause" type="button">Pause</button>
+<p id="feedback" role="status"></p>
+```
+
+### Bash / process launchers
+
+- Match the shebang; the current scripts use Bash. Quote expansions and paths, check statuses, and preserve exit codes through `exec` when appropriate.
+- Use `set -euo pipefail` only with a compatible error-handling design. Do not assume Bash syntax works in future `/bin/sh` scripts.
+- Respect `COPPELIASIM_ROOT` and the project virtual environment. Do not install packages globally or silently rewrite machine configuration.
+- Terminate only processes/process groups created by the launcher. Do not kill arbitrary listeners on an occupied port. Restrict destructive file operations to verified project-owned targets.
+
+```bash
+# BAD: Broadly kills unrelated simulator sessions.
+# pkill -f coppeliaSim
+
+# GOOD: Quote the configured path; replace only this launcher process.
+simulator_root="${COPPELIASIM_ROOT:?Set COPPELIASIM_ROOT to the simulator directory}"
+exec "$simulator_root/coppeliaSim.sh" "$scene_path"
+```
+
+The shell example illustrates explicit configuration, not a request to remove an existing documented path default. Python launcher cleanup must likewise use its recorded child/process-group identity.
+
+### JSON / scene and result artifacts
+
+- Keep valid, readable JSON with no comments or nonfinite numbers. Validate types, ranges, references, and units at the consuming boundary; preserve established keys and override order.
+- Effective robot configuration starts with `config/robots.json` and is updated by `scenario.robot_overrides`; retain the effective configuration in run manifests.
+- Keep geometry/config and saved scene consistent. After geometry or Lua bridge changes, rebuild/update the relevant `.ttt`/`.ttm` assets with project tools and verify the saved scene actually contains the intended changes.
+- Scene/model binaries are required tracked assets. Do not hand-edit their bytes, regenerate unrelated assets, or discard intentional GUI changes without reviewing their source and purpose.
+- Preserve historical acceptance evidence. Use separate run/report destinations; do not change acceptance criteria or replace old metrics to conceal a regression. Respect `.gitignore` rules for bulk telemetry/events and compact evidence.
+
+```text
+BAD:  Edit fleet_bridge.lua and assume an existing warehouse.ttt embeds the new code.
+GOOD: Update/rebuild the saved scene, then validate the bridge loaded from that scene.
+
+BAD:  Overwrite suite_coppelia_final.json with a partial exploratory mock run.
+GOOD: Write a separately named mock report and identify its backend and scope.
+```
 
 ## 11. Import and dependency organization — mandatory
 
-**Default rule:** Declare dependencies at the top of the source file, before constants, functions, classes, and executable application logic. Do not insert imports inside functions, methods, loops, exception handlers, or conditionals merely for convenience. Keep imports explicit, minimal, and deterministic. Preserve import-time behavior and existing initialization contracts.
+**Default:** Declare dependencies near the top, before constants, functions, classes, and executable application logic. Keep them explicit, minimal, and deterministic. Preserve initialization contracts.
 
-- **Python:** Follow PEP 8: standard-library imports, blank line, third-party imports, blank line, local application imports. Prefer absolute imports where practical. Do not use wildcard imports. If import order matters because paths or environments are initialized dynamically, do not move imports blindly.
-- **C:** Put required `#include` directives at file scope near the top; group related system, vendor/BSP, and local headers consistently. Use include guards or `#pragma once` according to project convention in headers. Never place `#include` inside a function to hide dependencies.
-- **JavaScript:** Put static `import` declarations at module top; group external packages before local modules. Use dynamic `import()` only for documented code splitting, optional/runtime-dependent loading, or other verified requirements.
-- **Bash/POSIX shell:** Keep required `source` / `.` statements near the top, after the shebang and initial safety/configuration setup. Source within a function only when intentional runtime context is required; document the reason. POSIX `sh` uses `.`, not `source`.
-- Remove unused imports. Do not add a dependency that is not available in the target Yocto image or declared application environment.
-- **Exceptions:** A function-local or conditional import is allowed only when a demonstrable technical constraint requires it (e.g., optional dependency, circular-import mitigation, lazy loading with a justified resource/performance goal, or runtime `sys.path` initialization). Add a short English comment immediately above the exceptional import explaining **why** it must be local. Prefer improving dependency boundaries over normalizing circular imports.
-- **Clarification gate:** If an import depends on runtime setup or an unclear Yocto packaging/runtime contract, ask the developer before changing the import location or dependency resolution behavior.
+- Python: standard library, blank line, third-party, blank line, local imports. Prefer absolute imports; no wildcards. Do not move imports across runtime path setup blindly.
+- JavaScript: static imports at module top when using modules. Dynamic imports need a documented runtime-loading reason. Reference external CSS/JS from HTML without introducing dependencies on accidental script order.
+- Lua: put `require` dependencies near the top where lifecycle permits. A callback-local `require` is allowed only when a verified initialization/lifecycle constraint requires it; document the reason next to it.
+- Bash: keep required `source`/`.` statements near initialization. Function-local sourcing requires an intentional documented runtime context.
+- Keep runtime dependencies declared in `requirements.txt` and test dependencies in `requirements-dev.txt`; retain the existing pinning approach. Do not add unavailable or undeclared packages.
+- Local/conditional imports require a demonstrated constraint, such as optional backend loading, runtime search-path setup, or justified lazy initialization. A test's convenience alone is not a reason.
+- Before changing backend imports or launcher/path initialization, inspect existing call paths and import-time side effects. Ask only when a material runtime contract remains unclear.
 
-**Example — Python (BAD: unnecessary local import):**
+**Example — ordinary dependencies stay at module scope:**
 
 ```python
-def publish_heartbeat(device_id: str) -> str:
+# BAD: json has no demonstrated need for a local import.
+def encode_command_receipt(command_status: str) -> str:
     import json
+    return json.dumps({"status": command_status})
 
-    return json.dumps({"device_id": device_id, "status": "online"})
-```
-
-**Example — Python (GOOD: module-level import):**
-
-```python
+# GOOD: In the actual module, put this import before application definitions.
 import json
 
 
-def publish_heartbeat(device_id: str) -> str:
-    return json.dumps({"device_id": device_id, "status": "online"})
+def encode_command_receipt(command_status: str) -> str:
+    return json.dumps({"status": command_status})
 ```
 
-**Example — Python (GOOD: justified exception, SignalNED/Yocto):**
+**Example — an existing runtime path constraint:**
 
 ```python
 from pathlib import Path
 import sys
 
+# Direct script execution requires repository imports to resolve first.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-def configure_eeglib(eeglib_checkout: Path) -> Path:
-    eeglib_checkout = eeglib_checkout.resolve()
-    expected_package = eeglib_checkout / "eeglib" / "__init__.py"
-    if not expected_package.is_file():
-        raise FileNotFoundError(f"Missing EEG package: {expected_package}")
-
-    sys.path.insert(0, str(eeglib_checkout))
-
-    # Import after configuring the runtime checkout search path.
-    import eeglib
-
-    imported_package = Path(eeglib.__file__).resolve()
-    if imported_package != expected_package.resolve():
-        raise RuntimeError("Incorrect eeglib installation was imported")
-
-    return eeglib_checkout
+from planning.graph import Graph
 ```
 
-The example above illustrates an **exception**, not an unconditional recommended implementation. In production, prefer installing or packaging `eeglib` properly within Yocto. Check existing interpreter state (including a previously cached `sys.modules['eeglib']`), paths, and project requirements before changing the loader. Do not assume moving the import to module scope is safe.
-
-**Example — C (BAD → GOOD):**
-
-```c
-/* BAD: dependency hidden inside a function. */
-void update_adc(void)
-{
-    #include "adc_driver.h"
-    adc_read_status();
-}
-
-/* GOOD: place #include "adc_driver.h" at the file top instead. */
-```
-
-**Example — JavaScript (BAD → GOOD):**
-
-```javascript
-// BAD: unnecessary runtime import for a fixed dependency.
-async function sendHeartbeat(payload) {
-    const { publishMessage } = await import('./mqttClient.js');
-    return publishMessage(payload);
-}
-
-// GOOD: in the actual file, keep this import at the top.
-import { publishMessage } from './mqttClient.js';
-
-async function sendHeartbeat(payload) {
-    return publishMessage(payload);
-}
-```
-
-**Example — shell (BAD → GOOD):**
-
-```bash
-# BAD: hidden setup dependency.
-start_signalned() {
-    source "./signalned-env.sh"
-    run_signalned
-}
-
-# GOOD: source during script initialization (when valid for this project).
-# Place this line at the top, after the shebang and initial setup:
-source "./signalned-env.sh"
-
-start_signalned() {
-    run_signalned
-}
-```
-
-**Review requirement:** Confirm that imports/includes are top-level by default, organized by source, used, available in the target environment, and tested for import-time errors. Treat any local import as an explicit exception that the reviewer can understand.
-
----
+This mirrors the kind of setup used by project tools; it is not a recommendation to add path mutation everywhere. Preserve or improve it only after verifying supported invocation modes. Backend-local imports may remain only if their technical reason is confirmed and documented; do not assume every existing local import is necessary.
 
 ## 12. Codex delivery checklist
 
-**Example — concise final Codex handoff:**
+**Example — concise handoff format, not a claim of completed work:**
 
 ```text
 Changed:
-- mqtt/heartbeat.py: added interval validation and publish error reporting
-- tests/test_heartbeat.py: added deadline, invalid interval, and disconnect cases
+- dashboard/index.html: structure and external asset references
+- dashboard/styles.css: presentation and responsive layout
+- dashboard/app.js: API calls, rendering, and events
+- tools/dashboard.py: explicit static asset routes
 
-Design: kept timing logic separate from transport adapter.
-Validation run:
-- python3 -m compileall mqtt tests: PASS (only if actually executed)
-- python3 -m unittest discover -s tests -v: PASS (only if actually executed)
-Not verified: hardware-in-the-loop timing on the SignalNED board.
-Open question: required reconnect backoff policy, if not provided.
+Design: preserved API payloads, receipt semantics, and simulation-thread ownership.
+Validation: list exact commands actually run, with their real results.
+Not verified: list browser/simulator checks that could not be performed.
 ```
-
-Never fabricate changed paths or validation results; the example is a reporting format only.
-
 
 Before considering a task complete:
 
-1. Verify the requested behavior and any unanswered requirements.
-2. Ensure names follow the language convention and S_V semantics where applicable.
-3. Update concise technical documentation and meaningful comments.
-4. Review module boundaries, import placement/dependency availability, error handling, constants, and readable formatting.
-5. Add tests for logic, edge cases, failure paths, and affected workflows.
-6. Run available relevant formatters, static checks, tests, and build commands.
-7. Summarize changed files, design decisions, actual commands/results, and any remaining risks or hardware-only verification.
+1. Verify requested behavior and resolve material unanswered requirements.
+2. Check naming, units, clocks, frames, and preserved public interfaces.
+3. Update accurate documentation and meaningful comments; keep source readable.
+4. Review file responsibilities, HTML/CSS/JS separation, imports, dependencies, validation, errors, concurrency, and cleanup.
+5. Add/update focused tests for functional changes and applicable failure paths; document-only changes need proportionate document checks.
+6. Run relevant available checks, tests, and scene/browser verification. Confirm effective config and saved scene consistency when affected.
+7. Summarize changed files, design decisions, exact commands/results, and remaining limitations. Distinguish mock, CoppeliaSim, browser, and hardware evidence.
 
-**Priority:** correctness and hardware/data safety first; explicit developer requirements and interface contracts next; readability, testability, and maintainability throughout. Ask rather than invent.
+**Priority:** correctness and data/safety behavior first; explicit requirements and interface contracts next; readability, testability, and maintainability throughout. Investigate before asking; ask rather than invent material requirements.
