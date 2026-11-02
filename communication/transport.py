@@ -1,4 +1,5 @@
 """Seeded simulation-time protocol delivery with delay, loss and duplicate packets."""
+
 import heapq
 import random
 
@@ -16,6 +17,7 @@ class Transport:
     Loss is sampled before enqueue; duplicates retain the original sequence and
     creation timestamp. Delivery is ordered by this tuple, not wall-clock time.
     """
+
     def __init__(self, config, seed):
         """Initialize deterministic packet impairment and delivery state.
 
@@ -26,14 +28,17 @@ class Transport:
         Raises:
             ValueError: For invalid impairment settings.
         """
+
         validate_transport_config(config)
         self.rng = random.Random(seed)
         self.delay = config.get('delay_s', 0)
         self.loss = config.get('loss', 0)
         self.duplicate = config.get('duplicate', 0)
+
         self.heap = []
         self.seq = 0
         self.counter = 0
+
         if self.delay < 0 or not 0 <= self.loss <= 1 or (not 0 <= self.duplicate <= 1):
             raise ValueError('Invalid transport impairment')
 
@@ -48,12 +53,17 @@ class Transport:
 
         Loss may discard the packet. Retries and token fencing belong to callers.
         """
+
         self.seq += 1
         message = Message(kind, robot, self.seq, now, payload)
+
         if self.rng.random() < self.loss:
             return
+
         self._enqueue(message, now + self.delay)
+
         if self.rng.random() < self.duplicate:
+            # Reuse the original sequence; receiver logic handles duplicate/stale delivery.
             self._enqueue(message, now + self.delay + DUPLICATE_DELAY_S)
 
     def _enqueue(self, m, at):
@@ -63,6 +73,7 @@ class Transport:
             m: Immutable Message; duplicate copies may share its sequence.
             at: Delivery timestamp in simulation seconds.
         """
+
         self.counter += 1
         heapq.heappush(self.heap, (at, m.sequence, self.counter, m))
 
@@ -75,7 +86,10 @@ class Transport:
         Returns:
             Message list ordered by delivery time, sequence and enqueue counter.
         """
+
         result = []
+
         while self.heap and self.heap[0][0] <= now + 1e-08:
             result.append(heapq.heappop(self.heap)[3])
+
         return result

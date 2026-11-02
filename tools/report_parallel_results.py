@@ -1,4 +1,5 @@
 """Validate the recorded timed-mode matrix and generate a separate evidence summary."""
+
 from pathlib import Path
 import argparse
 import hashlib
@@ -10,7 +11,14 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from config.validation import load_json
-from tools.evidence import default_report_path, load_records, require_cases, validate_junit, write_json_new, write_text_new
+from tools.evidence import (
+    default_report_path,
+    load_records,
+    require_cases,
+    validate_junit,
+    write_json_new,
+    write_text_new,
+)
 
 MOCK_SCENARIOS = {"demo", "demo_legacy", "tc04_head_on", "tc05_obstacle", "tc07_transport"}
 
@@ -26,14 +34,24 @@ def validate_interactive(report: dict) -> None:
 
     This validates a historical input document, not the currently checked-out code.
     """
+
     if report.get("backend") != "coppelia" or any(report.get(key) is not True for key in (
         "accepted", "http_tasks_applied", "pause_resume_verified",
     )):
         raise ValueError("Interactive evidence is incomplete or rejected")
+
     metrics = report.get("metrics", {})
-    if metrics.get("accepted") is not True or metrics.get("tasks_completed") != 3 or metrics.get("tasks_total") != 3:
+
+    if (
+        metrics.get('accepted') is not True
+        or metrics.get('tasks_completed') != 3
+        or metrics.get('tasks_total') != 3
+    ):
         raise ValueError("Interactive tasks did not complete")
-    if any(metrics.get(key) != 0 for key in ("collision_count", "native_collision_count", "reservation_violations")):
+    if any(
+        metrics.get(key) != 0
+        for key in ('collision_count', 'native_collision_count', 'reservation_violations')
+    ):
         raise ValueError("Interactive safety checks failed")
 
 
@@ -44,22 +62,45 @@ def main() -> None:
     concurrency, safety and executed tests are checked before output creation.
     Input hashes are recorded; no simulator run or source-current claim is made.
     """
+
     parser = argparse.ArgumentParser()
-    parser.add_argument("--native-report", type=Path, default=ROOT / "results/parallel_coppelia.json")
-    parser.add_argument("--mock-report", type=Path, default=ROOT / "results/parallel_regression_mock.json")
-    parser.add_argument("--interactive-report", type=Path, default=ROOT / "results/parallel_interactive_coppelia.json")
-    parser.add_argument("--unit-report", type=Path, default=ROOT / "results/parallel_unit_tests.xml")
+    parser.add_argument(
+        '--native-report',
+        type=Path,
+        default=ROOT / 'results/parallel_coppelia.json',
+    )
+    parser.add_argument(
+        '--mock-report',
+        type=Path,
+        default=ROOT / 'results/parallel_regression_mock.json',
+    )
+    parser.add_argument(
+        '--interactive-report',
+        type=Path,
+        default=ROOT / 'results/parallel_interactive_coppelia.json',
+    )
+    parser.add_argument(
+        '--unit-report',
+        type=Path,
+        default=ROOT / 'results/parallel_unit_tests.xml',
+    )
     parser.add_argument("--output-dir", type=Path)
     args = parser.parse_args()
     native = load_records(args.native_report)
     mock = load_records(args.mock_report)
     require_cases(native, {("demo", seed) for seed in (42, 43, 44)})
     require_cases(mock, {(name, 42) for name in MOCK_SCENARIOS})
+
     for record in native:
-        if record.get("coordination") != "timed" or record.get("tasks_completed") != 3 or record.get("tasks_total") != 3:
+        if (
+            record.get('coordination') != 'timed'
+            or record.get('tasks_completed') != 3
+            or record.get('tasks_total') != 3
+        ):
             raise ValueError("Timed demo evidence is incomplete")
         if record.get("max_simultaneously_moving", 0) < 3:
             raise ValueError("Timed concurrency evidence missing")
+
     interactive = load_json(args.interactive_report)
     validate_interactive(interactive)
     tests_executed = validate_junit(args.unit_report)
@@ -80,8 +121,12 @@ def main() -> None:
         "| Seed | Duration sim (s) | Concurrent motion (s) | Collisions native/geometric |",
         "| ---: | ---: | ---: | ---: |",
     ]
+
     for record in native:
-        lines.append(f"| {record['seed']} | {record['duration_sim_s']:.2f} | {record['concurrent_motion_s']:.2f} | {record['native_collision_count']}/{record['collision_count']} |")
+        lines.append(
+            f'| {record['seed']} | {record['duration_sim_s']:.2f} | {record['concurrent_motion_s']:.2f} | {record['native_collision_count']}/{record['collision_count']} |',
+        )
+
     lines += [
         '',
         'SHA-256 các đầu vào nằm trong acceptance.json. Đây là mô hình kinematic, không kiểm chứng phanh vật lý, UWB RF hoặc an toàn phần cứng.',

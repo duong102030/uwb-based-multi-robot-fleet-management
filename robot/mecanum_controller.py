@@ -1,4 +1,5 @@
 """Pure kinematic mecanum transforms; wheel joints are animation, not torque control."""
+
 import math
 
 
@@ -13,6 +14,7 @@ class MecanumController:
             half_length: Body longitudinal half-extent in meters.
             half_width: Body lateral half-extent in meters.
         """
+
         self.r = radius
         self.k = half_length + half_width
 
@@ -27,7 +29,13 @@ class MecanumController:
         Returns:
             Four wheel rates [FL, FR, RL, RR] in rad/s.
         """
-        return [(vx - vy - self.k * wz) / self.r, (vx + vy + self.k * wz) / self.r, (vx + vy - self.k * wz) / self.r, (vx - vy + self.k * wz) / self.r]
+
+        return [
+            (vx - vy - self.k * wz) / self.r,
+            (vx + vy + self.k * wz) / self.r,
+            (vx + vy - self.k * wz) / self.r,
+            (vx - vy + self.k * wz) / self.r,
+        ]
 
     def body(self, w):
         """Recover body velocity from [FL, FR, RL, RR] wheel rates in rad/s.
@@ -38,8 +46,14 @@ class MecanumController:
         Returns:
             Body (vx_mps, vy_mps, yaw_rate_radps).
         """
+
         a, b, c, d = w
-        return (self.r * (a + b + c + d) / 4, self.r * (-a + b + c - d) / 4, self.r * (-a + b - c + d) / (4 * self.k))
+
+        return (
+            self.r * (a + b + c + d) / 4,
+            self.r * (-a + b + c - d) / 4,
+            self.r * (-a + b - c + d) / (4 * self.k),
+        )
 
     @staticmethod
     def world_to_body(vx, vy, yaw):
@@ -53,4 +67,5 @@ class MecanumController:
         Returns:
             Body (vx_mps, vy_mps), using rotation by negative yaw.
         """
+
         return (math.cos(yaw) * vx + math.sin(yaw) * vy, -math.sin(yaw) * vx + math.cos(yaw) * vy)

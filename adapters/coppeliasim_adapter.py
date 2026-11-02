@@ -1,4 +1,5 @@
 """Owned ZeroMQ adapter: world SI poses/velocities, main-thread-only stepping."""
+
 from pathlib import Path
 import hashlib
 import json
@@ -29,9 +30,17 @@ class CoppeliaSimAdapter:
     snapshot. stop closes the owned client; callers must not share it across runs.
     World vectors use XY/yaw and vx/vy/yaw-rate order, in meters/radians/seconds.
     """
+
     name = 'coppelia'
 
-    def __init__(self, world: dict, config: dict, count: int, port: int = 23000, scene: str | Path | None = None) -> None:
+    def __init__(
+        self,
+        world: dict,
+        config: dict,
+        count: int,
+        port: int = 23000,
+        scene: str | Path | None = None,
+    ) -> None:
         """Load/configure a stopped saved scene and acquire the owned RPC client.
 
         Args:
@@ -46,26 +55,42 @@ class CoppeliaSimAdapter:
             OSError: If scene identity/path data cannot be read.
             Exception: Remote API transport/simulator failures propagate after cleanup.
         """
+
         self.world = world
         self.c = config
         self.count = count
         self.obstacle = None
         self.poses = {}
+
         self.client = RemoteAPIClient(host='127.0.0.1', port=port)
+        # Bound RPC waits and avoid flushing unsent messages when this owned socket closes.
         self.client.socket.setsockopt(zmq.LINGER, 0)
         self.client.socket.setsockopt(zmq.RCVTIMEO, RPC_TIMEOUT_MS)
         self.client.socket.setsockopt(zmq.SNDTIMEO, RPC_TIMEOUT_MS)
+
         try:
             self.sim = self.client.require('sim')
+
             if self.sim.getSimulationState() != self.sim.simulation_stopped:
                 raise RuntimeError('Stop simulation before starting Fleet Manager')
+
+            # The saved scene is authoritative; unsaved GUI edits are replaced by this load.
             self.sim.loadScene(str(Path(scene or ROOT / 'simulation/warehouse.ttt').resolve()))
-            scene_world = json.loads(self.sim.readCustomStringData(self.sim.getObject('/Warehouse'), 'warehouse_config'))
+            scene_world = json.loads(
+                self.sim.readCustomStringData(self.sim.getObject('/Warehouse'), 'warehouse_config'),
+            )
+
+            # Keep sensor/evaluator geometry consistent with the loaded scene.
             if scene_world != world:
-                raise RuntimeError('warehouse.json differs from saved scene. Rebuild using tools/build_scene.py')
+                raise RuntimeError(
+                    'warehouse.json differs from saved scene. Rebuild using tools/build_scene.py',
+                )
+
             self.scene_path = Path(scene or ROOT / 'simulation/warehouse.ttt').resolve()
             self.bridge = self.sim.getObject('/Warehouse/FleetBridge')
             deadline = time.monotonic() + BRIDGE_READY_TIMEOUT_S
+
+            # Retry only the bridge initialization race; all other RPC errors must propagate.
             while True:
                 try:
                     self.sim.callScriptFunction('configure', self.bridge, count, config)
@@ -73,8 +98,11 @@ class CoppeliaSimAdapter:
                 except Exception as exc:
                     if 'not initialized' not in str(exc) or time.monotonic() > deadline:
                         raise
+
                     time.sleep(BRIDGE_READY_POLL_S)
         except BaseException:
+            # Failed construction leaves run() without a reference to clean up.
+            # The launcher owns the simulator process; this adapter owns only its RPC connection.
             self.client.socket.close(linger=0)
             self.client.context.term()
             raise
@@ -87,11 +115,14 @@ class CoppeliaSimAdapter:
 
         stop restores the remembered setting when simulator shutdown succeeds.
         """
+
         self.previous_display = self.sim.getBoolParam(self.sim.boolparam_display_enabled)
         self.sim.setBoolParam(self.sim.boolparam_display_enabled, enabled)
 
     def start(self) -> None:
         """Enable sole-client stepping and start simulation."""
+
+        # External stepping disables autonomous advancement; only the runner requests each tick.
         self.sim.setStepping(True)
         self.sim.startSimulation()
 
@@ -107,15 +138,32 @@ class CoppeliaSimAdapter:
             ValueError: If time, IDs, pose vectors or proximity distances are invalid.
             Exception: Remote API failures propagate to the runner for cleanup.
         """
+
+        # Obtain pose, proximity and collision data from one bridge snapshot.
         data = self.sim.callScriptFunction('snapshot', self.bridge)
         self.native_contacts = data.get('collisions', [])
         self.now = data['time']
         self.poses = {robot_id: robot_snapshot['pose'] for robot_id, robot_snapshot in data['robots'].items()}
         self.sensors = {robot_id: robot_snapshot['sensors'] for robot_id, robot_snapshot in data['robots'].items()}
+
+        # Four sensor entries retain Sensor_1..4 order; invalid ranges must not reach ACC.
         for distances in self.sensors.values():
-            if len(distances) != 4 or not all(type(distance) in (int, float) and math.isfinite(distance) and distance >= 0 for distance in distances):
+            if (
+                len(distances) != 4
+                or not all(
+                    type(distance) in (int, float)
+                    and math.isfinite(distance)
+                    and distance >= 0
+                    for distance in distances
+                )
+            ):
                 raise ValueError('Proximity distances must be finite nonnegative meters')
-        validate_snapshot(self.now, self.poses, {f'AMR_{index:02}' for index in range(1, self.count + 1)})
+
+        validate_snapshot(
+            self.now,
+            self.poses,
+            {f'AMR_{index:02}' for index in range(1, self.count + 1)},
+        )
         return (self.now, self.poses)
 
     def sensing(self, robot: str, command: tuple | list) -> float:
@@ -132,14 +180,37 @@ class CoppeliaSimAdapter:
         Raises:
             KeyError: If robot/sensor state is absent; read must run before sensing.
         """
-        clearance_m = directional_clearance(self.poses[robot], command, self.c['radius_m'], self.world, [peer_pose for peer_id, peer_pose in self.poses.items() if peer_id != robot], self.obstacle)
+
+        # Supplement native sensor blind spots without correcting localization.
+        clearance_m = directional_clearance(
+            self.poses[robot],
+            command,
+            self.c['radius_m'],
+            self.world,
+            [peer_pose for peer_id, peer_pose in self.poses.items() if peer_id != robot],
+            self.obstacle,
+        )
         robot_speed_mps = math.hypot(command[0], command[1])
         yaw_rad = self.poses[robot][2]
+
         if robot_speed_mps:
             for sensor_index, sensor_distance_m in enumerate(self.sensors[robot]):
+                # Sensor_1..4 are spaced by pi/2 in the body frame; rotate them into world yaw.
                 sensor_yaw_rad = yaw_rad + sensor_index * math.pi / 2
-                if (command[0] * math.cos(sensor_yaw_rad) + command[1] * math.sin(sensor_yaw_rad)) / robot_speed_mps > PROXIMITY_ALIGNMENT_COSINE:
+
+                # Fuse only native sensors aligned with the world travel direction.
+                if (
+                    (
+                        (
+                            command[0] * math.cos(sensor_yaw_rad)
+                            + command[1] * math.sin(sensor_yaw_rad)
+                        )
+                        / robot_speed_mps
+                    )
+                    > PROXIMITY_ALIGNMENT_COSINE
+                ):
                     clearance_m = min(clearance_m, sensor_distance_m)
+
         return clearance_m
 
     def step(self, commands: dict, status: dict, zones: dict, estimates: dict) -> None:
@@ -156,7 +227,10 @@ class CoppeliaSimAdapter:
             Exception: RPC failures propagate; successful apply alone does not imply
                 a completed simulator step or completed task.
         """
+
         validate_commands(commands)
+
+        # Publish the complete fleet command batch before advancing the shared simulator clock.
         self.sim.callScriptFunction('apply', self.bridge, commands, status, zones, estimates)
         self.sim.step()
 
@@ -168,6 +242,7 @@ class CoppeliaSimAdapter:
 
         This mutates sensor geometry and display; it does not acquire reservations.
         """
+
         self.obstacle = value
         self.sim.callScriptFunction('obstacle', self.bridge, value or {})
 
@@ -180,17 +255,22 @@ class CoppeliaSimAdapter:
 
         This does not terminate the simulator process; its launcher owns that process.
         """
+
         try:
             self.sim.stopSimulation()
             self.sim.setStepping(False)
             deadline = time.monotonic() + SIMULATION_STOP_TIMEOUT_S
+
             while self.sim.getSimulationState() != self.sim.simulation_stopped:
                 if time.monotonic() > deadline:
                     raise TimeoutError('Simulator did not stop')
+
                 time.sleep(SIMULATION_STOP_POLL_S)
+
             if hasattr(self, 'previous_display'):
                 self.sim.setBoolParam(self.sim.boolparam_display_enabled, self.previous_display)
         finally:
+            # Release the RPC connection even if simulator stop or viewport restoration fails.
             self.client.socket.close(linger=0)
             self.client.context.term()
 
@@ -205,6 +285,7 @@ class CoppeliaSimAdapter:
             OSError: If saved scene bytes cannot be read.
             Exception: Remote simulator metadata query failures propagate.
         """
+
         return {
             'backend': 'coppelia',
             'scene_sha256': hashlib.sha256(self.scene_path.read_bytes()).hexdigest(),

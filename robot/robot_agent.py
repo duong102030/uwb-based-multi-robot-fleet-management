@@ -1,4 +1,5 @@
 """Per-robot task lifecycle and atomic waypoint execution; no simulator API access."""
+
 from fleet.robot_registry import RobotStatus
 from planning.astar import astar
 from robot.navigation import Navigation
@@ -22,17 +23,21 @@ class RobotAgent:
             graph: World-XY routing graph, including station aliases.
             config: Effective robot configuration in SI units.
         """
+
         self.status = RobotStatus(robot, home)
         self.graph = graph
         self.config = config
         self.nav = Navigation(config)
+
         self.task = None
         self.route = []
         self.index = 0
         self.token = None
+
         self.request_id = None
         self.last_request = -1.0
         self.release_sent = -1.0
+
         self.service_until = None
         self.services = {}
         self.wait_s = 0.0
@@ -41,6 +46,7 @@ class RobotAgent:
     @property
     def id(self):
         """Return the stable robot ID exposed by the public status record."""
+
         return self.status.robot_id
 
     def assign(self, task, now):
@@ -55,12 +61,16 @@ class RobotAgent:
 
         Assignment prepares the request; it does not grant motion ownership.
         """
+
         route = [self.status.home]
         services = {}
+
         for stop in task['stops']:
             route_part = astar(self.graph, route[-1], stop)
             route.extend(route_part[1:])
             services[len(route) - 1] = True
+
+        # Reserve the return path as part of the atomic bundle, not only the outbound delivery.
         route.extend(astar(self.graph, route[-1], self.status.home)[1:])
         self.task = task
         self.route = route
@@ -85,8 +95,11 @@ class RobotAgent:
 
         Stale grants and grants after completion/fault are ignored.
         """
+
+        # A delayed grant may refer to a finished task; it must not start the current one.
         if self.request_id != request or self.status.state not in ('REQUESTING', 'WAITING'):
             return
+
         self.token = token
         self.status.state = 'NAVIGATING'
 
@@ -103,24 +116,34 @@ class RobotAgent:
             World (vx_mps, vy_mps, yaw_rate_radps). Completion here means the route
             ended; fleet still validates home clearance and reservation release.
         """
+
         if not self.task or self.status.state in ('WAITING', 'REQUESTING', 'COMPLETED', 'FAULT'):
             return self.nav.stop()
+
         if self.service_until is not None:
             if now < self.service_until:
                 self.status.state = 'SERVICING'
+
                 return self.nav.stop()
+
             self.service_until = None
             self.status.state = 'NAVIGATING'
+
         if self.index >= len(self.route):
             self.status.state = 'COMPLETED'
+
             return self.nav.stop()
+
         node = self.graph.nodes[self.route[self.index]]
         previous_node_id = self.route[self.index - 1]
         edge_speed_limit_mps = self.graph.adj[previous_node_id][node.id][1]
         world_velocity_command, has_arrived = self.nav.command(pose, (node.x, node.y), dt, edge_speed_limit_mps)
+
         if has_arrived:
             if self.index in self.services:
                 self.service_until = now + service_s
                 self.status.state = 'SERVICING'
+
             self.index += 1
+
         return world_velocity_command

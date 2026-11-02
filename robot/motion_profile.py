@@ -1,4 +1,5 @@
 """Payload-aware limits. Values are simulation assumptions, not certified brake data."""
+
 import math
 
 from config.validation import require_number, validate_motion_config
@@ -20,19 +21,32 @@ def limits(config: dict, payload_kg: float = 0.) -> dict:
     Raises:
         ValueError: If required values or payload are invalid.
     """
+
     validate_motion_config(config)
     require_number(payload_kg, "payload_kg")
     motion = config["motion"]
+
     if payload_kg > motion["max_payload_kg"]:
         raise ValueError("Payload outside configured capacity")
+
+    # Payload changes force-to-acceleration limits; friction imposes an additional acceleration cap.
     mass_kg = motion["empty_mass_kg"] + payload_kg
     traction_mps2 = motion["friction_coefficient"] * GRAVITY_MPS2
+
     return {
         "mass_kg": mass_kg,
-        "speed": min(config["max_speed_mps"], motion["loaded_max_speed_mps"]) if payload_kg else config["max_speed_mps"],
+        "speed": (
+            min(config['max_speed_mps'], motion['loaded_max_speed_mps'])
+            if payload_kg
+            else config['max_speed_mps']
+        ),
         "acceleration": min(config["acceleration_mps2"], motion["drive_force_n"] / mass_kg, traction_mps2),
         "brake": min(motion["service_deceleration_mps2"], motion["brake_force_n"] / mass_kg, traction_mps2),
-        "emergency_brake": min(motion["emergency_deceleration_mps2"], motion["emergency_brake_force_n"] / mass_kg, traction_mps2),
+        "emergency_brake": min(
+            motion['emergency_deceleration_mps2'],
+            motion['emergency_brake_force_n'] / mass_kg,
+            traction_mps2,
+        ),
         "jerk": motion["max_jerk_mps3"],
     }
 
@@ -52,6 +66,7 @@ def stopping_distance(speed: float, brake: float, reaction: float, margin: float
     Raises:
         ValueError: For nonfinite, negative or zero-divisor inputs.
     """
+
     require_number(speed, "speed")
     require_number(brake, "brake", positive=True)
     require_number(reaction, "reaction")
@@ -74,8 +89,12 @@ def safe_speed(gap: float, brake: float, reaction: float, margin: float) -> floa
     Raises:
         ValueError: For nonfinite or invalid braking/reaction/margin inputs.
     """
+
     require_number(gap, "gap", -math.inf)
     require_number(brake, "brake", positive=True)
     require_number(reaction, "reaction")
     require_number(margin, "margin")
-    return max(0., math.sqrt((brake * reaction)**2 + 2 * brake * max(0., gap-margin)) - brake*reaction)
+    return max(
+        0.0,
+        math.sqrt((brake * reaction) ** 2 + 2 * brake * max(0.0, gap - margin)) - brake * reaction,
+    )

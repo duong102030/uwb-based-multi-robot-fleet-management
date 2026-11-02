@@ -1,4 +1,5 @@
 """Atomic routing, reservation, transport and localization contract regressions."""
+
 from pathlib import Path
 import json
 import math
@@ -21,22 +22,27 @@ from robot.safety_controller import circle_rect_clearance
 
 ROOT = Path(__file__).resolve().parents[1]
 
+
 @pytest.fixture
 def world():
     """Load a fresh warehouse configuration for each test without simulator state."""
+
     return json.loads((ROOT / 'config/warehouse.json').read_text())
 
 
 def test_shortest_path_and_unreachable(world):
     """A* must resolve station aliases and fail when blocked nodes disconnect the route."""
+
     g = Graph(world)
     assert astar(g, 'Pickup_A', 'Drop_A') == ['MW', 'MC', 'ME']
+
     with pytest.raises(ValueError):
         astar(g, 'MW', 'ME', {'MC', 'NW', 'SW'})
 
 
 def test_atomic_headon_and_stale_release():
     """An opposing edge request or stale/uncleared release must not steal ownership."""
+
     t = ReservationTable()
     a = t.acquire('A', {'node:X', 'edge:A:B'})
     assert t.acquire('B', {'edge:A:B', 'node:Y'}) is None
@@ -51,6 +57,7 @@ def test_atomic_headon_and_stale_release():
 
 def test_timeout_keeps_lock():
     """Heartbeat timeout must retain BLOCKED resources and prevent another grant."""
+
     m = TrafficManager(lambda *args, **kw: None, timeout=0.5)
     m.request('A', 'reqA', {'X'}, 0)
     m.update(0)
@@ -65,20 +72,26 @@ def test_timeout_keeps_lock():
 
 def test_fifo_no_starvation():
     """Repeated intersecting requests must receive ownership in original FIFO order."""
+
     m = TrafficManager(lambda *args, **kw: None)
+
     for i in range(20):
         m.request(str(i), f'req{i}', {'X'}, i * 0.01)
+
     order = []
+
     for i in range(20):
         m.update(i * 0.02)
         owner = next(iter(m.active))
         order.append(owner)
         assert m.release(owner, m.active[owner][1], True)
+
     assert order == [str(i) for i in range(20)]
 
 
 def test_deadlock_detection_and_atomic_prevention():
     """Cycle diagnostics must detect a synthetic cycle while bundles prevent hold-and-wait."""
+
     assert wait_cycles({'A': {'B'}, 'B': {'C'}, 'C': {'A'}}) == [('A', 'B', 'C')]
     m = TrafficManager(lambda *args, **kw: None)
     m.request('A', 'rA', {'X', 'Y'}, 0)
@@ -87,26 +100,46 @@ def test_deadlock_detection_and_atomic_prevention():
     assert len(m.active) == 1
     assert not wait_cycles({'B': {'A'}})
 
-@pytest.mark.parametrize('velocity', [(0.5, 0, 0), (-0.5, 0, 0), (0, 0.5, 0), (0, -0.5, 0), (0, 0, 0.5), (0, 0, -0.5), (0.4, 0.3, 0.2)])
+
+@pytest.mark.parametrize(
+    'velocity',
+    [
+        (0.5, 0, 0),
+        (-0.5, 0, 0),
+        (0, 0.5, 0),
+        (0, -0.5, 0),
+        (0, 0, 0.5),
+        (0, 0, -0.5),
+        (0.4, 0.3, 0.2),
+    ],
+)
 def test_mecanum_roundtrip(velocity):
     """Forward/inverse wheel transforms must preserve all tested body velocity directions."""
+
     m = MecanumController(0.075, 0.23, 0.22)
     assert m.body(m.wheels(*velocity)) == pytest.approx(velocity)
 
 
 def test_multilateration_exact_and_dropout(world):
     """Noiseless ranges must recover XY; complete dropout must keep localization invalid."""
+
     u = UWBSimulator({'mode': 'L2', 'sigma_m': 0}, world['anchors'], 0.36, 2)
+
     for x, y in [(-7, 0), (0, 4.5), (7, -4.5), (1, 2)]:
-        ranges = [math.sqrt((x - a[0]) ** 2 + (y - a[1]) ** 2 + (0.36 - a[2]) ** 2) for a in world['anchors']]
+        ranges = [
+            math.sqrt((x - a[0]) ** 2 + (y - a[1]) ** 2 + (0.36 - a[2]) ** 2)
+            for a in world['anchors']
+        ]
         ex, ey, _ = u.multilaterate(ranges)
         assert (ex, ey) == pytest.approx((x, y), abs=1e-08)
+
     u = UWBSimulator({'mode': 'L1', 'dropout': 1}, world['anchors'], 0.36, 1)
     assert not u.update((9, 9, 0), 0).valid
 
 
 def test_transport_delay_loss_duplicates():
     """Delayed duplicate packets must retain sequence; complete loss delivers nothing."""
+
     t = Transport({'delay_s': 0.2, 'duplicate': 1}, 1)
     t.send('RELEASE', 'A', 0, token='old')
     assert t.receive(0.1) == []
@@ -120,12 +153,18 @@ def test_transport_delay_loss_duplicates():
 
 def test_parking_outside_conflict_zones_and_paths_clear(world):
     """Configured homes/routes must remain outside inflated zones, walls and racks."""
+
     for n in world['nodes'].values():
         if n['type'] == 'parking':
             for z in world['zones'].values():
-                assert abs(n['x'] - z['x']) > z['half_size'] + 0.4 or abs(n['y'] - z['y']) > z['half_size'] + 0.4
+                assert (
+                    abs(n['x'] - z['x']) > z['half_size'] + 0.4
+                    or abs(n['y'] - z['y']) > z['half_size'] + 0.4
+                )
+
     for edge in world['edges']:
         a, b = [world['nodes'][edge[k]] for k in ('from', 'to')]
+
         for i in range(101):
             t = i / 100
             x = a['x'] + (b['x'] - a['x']) * t
@@ -136,6 +175,7 @@ def test_parking_outside_conflict_zones_and_paths_clear(world):
 
 def test_safety_stale_and_braking(world):
     """Atomic safety must distinguish stale pose, insufficient gap and invalid grant."""
+
     c = json.loads((ROOT / 'config/robots.json').read_text())
     s = SafetyController(c)
     p = Pose(0, 0, 0, 0, 0, 'L0')
@@ -147,6 +187,7 @@ def test_safety_stale_and_braking(world):
 
 def test_announced_exit_blocked_does_not_grant():
     """An announced closed exit must prevent acquisition until it is reopened."""
+
     m = TrafficManager(lambda *args, **kw: None)
     m.disabled = {'exit'}
     m.request('A', 'rA', {'zone', 'exit'}, 0)
@@ -159,6 +200,7 @@ def test_announced_exit_blocked_does_not_grant():
 
 def test_delayed_grant_cannot_start_another_task(world):
     """A previous task grant must not start the current ungranted task."""
+
     c = json.loads((ROOT / 'config/robots.json').read_text())
     a = RobotAgent('AMR_01', 'Home_01', Graph(world), c)
     a.assign({'id': 'new', 'stops': ['Drop_A']}, 0)
@@ -169,11 +211,13 @@ def test_delayed_grant_cannot_start_another_task(world):
 def test_late_wait_cannot_reactivate_completed_agent(world):
 
     """A late WAIT for completed work must not change an idle agent back to waiting."""
+
     class Logger:
         """Collect no events; satisfy the fleet event-sink interface for this regression."""
 
         def event(self, *args, **kwargs):
             """Accept simulation-time event arguments without invoking external services."""
+
             pass
     c = json.loads((ROOT / 'config/robots.json').read_text())
     scenario = json.loads((ROOT / 'config/scenarios/demo.json').read_text())

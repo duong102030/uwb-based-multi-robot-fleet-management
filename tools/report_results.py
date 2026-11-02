@@ -1,4 +1,5 @@
 """Build an auditable acceptance report from saved run manifests and metrics."""
+
 from pathlib import Path
 import argparse
 import json
@@ -9,7 +10,14 @@ import statistics
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from config.validation import parse_finite_float, reject_json_constant
-from tools.evidence import default_report_path, require_scene_checks, validate_junit, write_json_new, write_text_new, require_cases
+from tools.evidence import (
+    default_report_path,
+    require_scene_checks,
+    validate_junit,
+    write_json_new,
+    write_text_new,
+    require_cases,
+)
 from tools.run_suite import SCENARIOS
 
 
@@ -20,12 +28,14 @@ def main():
     Checks required case matrices, exit codes and contact/violation counters.
     Does not run simulators or prove current source passes; failures propagate.
     """
+
     parser = argparse.ArgumentParser()
     parser.add_argument('--input-dir', type=Path, default=ROOT / 'results')
     parser.add_argument('--output-dir', type=Path)
     args = parser.parse_args()
     input_dir = args.input_dir
     output_dir = args.output_dir or default_report_path('atomic_report', '')
+
     if output_dir.exists():
         raise FileExistsError(f'Report directory exists: {output_dir}')
 
@@ -42,29 +52,42 @@ def main():
             OSError: If evidence is absent/unreadable.
             ValueError: If JSON is malformed or contains nonfinite numbers.
         """
-        return json.loads((input_dir / name).read_text(), parse_float=parse_finite_float, parse_constant=reject_json_constant)
+
+        return json.loads(
+            (input_dir / name).read_text(),
+            parse_float=parse_finite_float,
+            parse_constant=reject_json_constant,
+        )
     baseline = read('suite_coppelia.json')
     mock = read('suite_mock.json')
     uwb = read('suite_uwb_coppelia.json')
     transport = read('suite_transport_coppelia.json')
     scene = read('scene_checks.json')
     retry_path = input_dir / 'suite_fleet10_retry_coppelia.json'
+
     if retry_path.exists():
         retries = read('suite_fleet10_retry_coppelia.json')
         replacements = {(r['scenario'], r['seed']): r for r in retries}
         baseline = [replacements.get((r['scenario'], r['seed']), r) for r in baseline]
+
     unit_count = validate_junit(input_dir / 'unit_tests.xml')
     native = baseline + uwb + transport
     require_cases(baseline, {(name, 42) for name in SCENARIOS})
     require_cases(mock, {(name, seed) for name in SCENARIOS for seed in (42, 43, 44)})
     require_scene_checks(scene)
+
     if any((not records for records in (baseline, mock, uwb, transport))):
         raise ValueError('Required suite evidence is empty')
+
     for record in native + mock:
         if record.get('accepted') is not True or record.get('exit_code') != 0:
             raise ValueError('Rejected or failed recorded process')
-        if any((record.get(key) != 0 for key in ('collision_count', 'native_collision_count', 'reservation_violations'))):
+        if any(
+            record.get(key) != 0
+            for key in ('collision_count', 'native_collision_count', 'reservation_violations')
+        ):
             raise ValueError('Recorded run safety checks failed')
+
     output_dir.mkdir(parents=True, exist_ok=False)
     write_json_new(output_dir / 'suite_coppelia_final.json', baseline)
     lines = [
@@ -89,9 +112,13 @@ def main():
         '| Scenario | Seed | Nhiệm vụ xong/tổng | Thời gian sim (s) | Collision hình học/native | Vi phạm reservation | RMSE (m) | Kết quả |',
         '| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |',
     ]
+
     for r in baseline:
         rmse = r.get('localization_rmse_m') or 0
-        lines.append(f'| {r['scenario']} | {r['seed']} | {r['tasks_completed']}/{r['tasks_total']} | {r['duration_sim_s']:.2f} | {r['collision_count']}/{r.get('native_collision_count', 0)} | {r['reservation_violations']} | {rmse:.4f} | PASS |')
+        lines.append(
+            f'| {r['scenario']} | {r['seed']} | {r['tasks_completed']}/{r['tasks_total']} | {r['duration_sim_s']:.2f} | {r['collision_count']}/{r.get('native_collision_count', 0)} | {r['reservation_violations']} | {rmse:.4f} | PASS |',
+        )
+
     lines += [
         '',
         'tc06_uwb_bad và tc08_heartbeat đạt bằng FAULT/BLOCKED an toàn, nên số nhiệm vụ hoàn thành bằng 0 là đúng tiêu chí. Những scenario còn lại hoàn thành tất cả nhiệm vụ và trở về parking.',
@@ -101,11 +128,15 @@ def main():
         '| Mode | Số run | RMSE trung bình ± sample SD (m) | Thời gian sim trung bình ± SD (s) |',
         '| --- | ---: | ---: | ---: |',
     ]
+
     for mode in ['l1', 'l2', 'l3']:
         runs = [r for r in baseline + uwb if r['scenario'] == 'tc06_uwb_' + mode]
         rmse = [r['localization_rmse_m'] for r in runs]
         duration = [r['duration_sim_s'] for r in runs]
-        lines.append(f'| {mode.upper()} | {len(runs)} | {statistics.mean(rmse):.4f} ± {statistics.stdev(rmse):.4f} | {statistics.mean(duration):.2f} ± {statistics.stdev(duration):.2f} |')
+        lines.append(
+            f'| {mode.upper()} | {len(runs)} | {statistics.mean(rmse):.4f} ± {statistics.stdev(rmse):.4f} | {statistics.mean(duration):.2f} ± {statistics.stdev(duration):.2f} |',
+        )
+
     lines += [
         '',
         'Đây là mô hình noise/range có cấu hình, không phải UWB RF thực. Yaw từ simulator. RMSE căn chỉnh với ground truth tại timestamp đo và chỉ tính một lần trên mỗi mẫu. Ba seed chưa đủ để suy rộng thành bảo đảm an toàn cho mọi noise/delay.',
@@ -151,5 +182,6 @@ def main():
     }
     write_json_new(output_dir / 'acceptance_summary.json', summary)
     print(json.dumps({'output': str(output_dir), **summary}, indent=2))
+
 if __name__ == '__main__':
     main()

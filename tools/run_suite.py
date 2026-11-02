@@ -1,4 +1,5 @@
 """Run scenarios in child processes and save new, non-overwriting suite evidence."""
+
 from pathlib import Path
 import argparse
 import json
@@ -31,6 +32,7 @@ def main() -> int:
     Every scenario executes in a child process. The simulator, if needed, must
     already be available through the configured port; this tool does not launch it.
     """
+
     parser = argparse.ArgumentParser()
     parser.add_argument("--backend", choices=["mock", "coppelia"], default="mock")
     parser.add_argument("--seeds", nargs="+", type=int, default=[42])
@@ -39,9 +41,12 @@ def main() -> int:
     parser.add_argument("--port", type=int, default=23000)
     args = parser.parse_args()
     report_path = args.report or default_report_path(f"suite_{args.backend}")
+
     if report_path.exists():
         raise FileExistsError(f"Report exists: {report_path}")
+
     reports = []
+
     for scenario_name in args.scenarios:
         for seed in args.seeds:
             result = subprocess.run(
@@ -49,17 +54,25 @@ def main() -> int:
                  "--scenario", scenario_name, "--seed", str(seed), "--port", str(args.port)],
                 capture_output=True, text=True,
             )
+
             try:
                 record = json.loads(result.stdout)
+
                 if not isinstance(record, dict):
                     raise ValueError("Runner returned a non-object")
+
                 record.update(scenario=scenario_name, seed=seed, exit_code=result.returncode)
                 record["accepted"] = record.get("accepted") is True and result.returncode == 0
             except (ValueError, TypeError):
                 record = {"scenario": scenario_name, "seed": seed, "exit_code": result.returncode,
                           "accepted": False, "error": result.stderr or result.stdout}
+
             reports.append(record)
-            print(f"{scenario_name} seed={seed}: {'PASS' if record['accepted'] else 'FAIL'}", flush=True)
+            print(
+                f'{scenario_name} seed={seed}: {('PASS' if record['accepted'] else 'FAIL')}',
+                flush=True,
+            )
+
     write_json_new(report_path, reports)
     print(f"Report: {report_path}", flush=True)
     return 0 if reports and all(record["accepted"] for record in reports) else 2

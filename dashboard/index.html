@@ -1,6 +1,7 @@
 <!doctype html>
 <!-- Local fleet dashboard. The Python server owns the API; HTTP receipts are not task completion. -->
 <html lang="vi">
+
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,36 +9,44 @@
     <link rel="stylesheet" href="/styles.css">
     <script src="/app.js" defer></script>
   </head>
+
   <body>
     <header>
       <h1>UWB · Warehouse Fleet</h1>
       <p class="muted">CoppeliaSim · Đội robot vận chuyển hàng trong kho</p>
       <p id="summary" role="status" aria-live="polite">Đang kết nối…</p>
     </header>
+
     <main>
       <section aria-label="Giao nhiệm vụ">
         <form id="dispatch">
           <label for="robot">Robot</label>
           <select id="robot" name="robot" required></select>
+
           <label for="station">Trạm</label>
           <select id="station" name="station" required></select>
+
           <label for="payload">Tải (kg)</label>
           <input id="payload" name="payload_kg" type="number" min="0" max="1500" value="0" required>
+
           <button type="submit" disabled>Giao nhiệm vụ</button>
           <button id="pause" type="button" disabled>Tạm dừng</button>
           <button id="resume" type="button" disabled>Tiếp tục</button>
         </form>
         <p id="feedback" role="status" aria-live="polite"></p>
       </section>
+
       <section class="overlays" aria-label="Tùy chọn bản đồ">
         <label><input id="routes" type="checkbox" checked> Hiện tuyến dự kiến</label>
         <label><input id="distances" type="checkbox"> Hiện D safety theo hướng vận tốc</label>
         <label><input id="truth" type="checkbox"> Hiện ground truth để đối chiếu</label>
       </section>
+
       <div class="grid">
         <section aria-label="Bản đồ kho">
           <svg id="map" viewBox="-100 -67 200 134" role="img" aria-label="Sơ đồ kho và robot"></svg>
         </section>
+
         <section aria-label="Trạng thái đội robot">
           <div class="table-scroll">
             <table>
@@ -54,8 +63,10 @@
               <tbody id="rows"></tbody>
             </table>
           </div>
+
           <p id="zones"></p>
           <p id="queue" class="muted"></p>
+
           <p class="muted">
             Bản đồ chính: vị trí ước lượng. Vòng nét đứt: ground truth khi bật đối chiếu.
             Pause là yêu cầu vận hành, không thay thế dừng khẩn cấp.

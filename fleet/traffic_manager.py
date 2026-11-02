@@ -1,4 +1,5 @@
 """Atomic FIFO bundle arbitration and simulation-time heartbeat fault retention."""
+
 from fleet.reservation_table import ReservationTable
 from planning.conflict_detector import wait_cycles
 
@@ -19,6 +20,7 @@ class TrafficManager:
             emit: Callback (kind, robot_id, **payload) for protocol events.
             timeout: Heartbeat timeout in simulation seconds; fleet passes config value.
         """
+
         self.table = ReservationTable()
         self.pending = {}
         self.active = {}
@@ -42,13 +44,18 @@ class TrafficManager:
         A different request cannot replace an active bundle. Duplicates retain the
         original pending timestamp so retries do not lose FIFO priority.
         """
+
         if request in self.finished:
             return
+
         if robot in self.active:
             active_request_id, token = self.active[robot]
+
             if active_request_id == request:
                 self.emit('RESERVE_GRANT', robot, request_id=active_request_id, token=token)
+
             return
+
         if robot not in self.pending:
             self.pending[robot] = (request, frozenset(resources), now)
             self.emit('RESERVE_REQUEST', robot, request_id=request, resources=sorted(resources))
@@ -63,19 +70,34 @@ class TrafficManager:
         reserves priority on intersecting resources even while it cannot acquire;
         independent bundles may still proceed. Cycle detection only emits diagnostics.
         """
+
         for robot in list(self.active):
             if now - self.last_heartbeat.get(robot, now) > self.timeout:
-                if any((reservation.owner == robot and reservation.state != 'BLOCKED' for reservation in self.table.resources.values())):
+                if any(
+                    reservation.owner == robot and reservation.state != 'BLOCKED'
+                    for reservation in self.table.resources.values()
+                ):
                     self.table.block(robot)
                     self.emit('HEARTBEAT_TIMEOUT', robot)
+
+        # Older intersecting requests keep priority even while waiting; disjoint bundles may still
+        # proceed.
         earlier_resources = set()
+
         for robot, (request_id, resources, requested_sim_s) in sorted(list(self.pending.items()), key=lambda p: (p[1][2], p[0])):
             self.max_wait = max(self.max_wait, now - requested_sim_s)
+
             if resources & (earlier_resources | self.disabled):
-                self.notify_wait(robot, request_id, 'CLOSED_EXIT' if resources & self.disabled else 'OLDER_REQUEST')
+                self.notify_wait(
+                    robot,
+                    request_id,
+                    'CLOSED_EXIT' if resources & self.disabled else 'OLDER_REQUEST',
+                )
                 earlier_resources.update(resources)
                 continue
+
             token = self.table.acquire(robot, resources)
+
             if token:
                 self.active[robot] = (request_id, token)
                 del self.pending[robot]
@@ -84,7 +106,12 @@ class TrafficManager:
             else:
                 self.notify_wait(robot, request_id, 'RESOURCE_BUSY')
                 earlier_resources.update(resources)
-        wait_for = {r: {self.table.resources[x].owner for x in resources if x in self.table.resources} for r, (_, resources, _) in self.pending.items()}
+
+        wait_for = {
+            r: {self.table.resources[x].owner for x in resources if x in self.table.resources}
+            for (r, (_, resources, _)) in self.pending.items()
+        }
+
         for cycle in wait_cycles(wait_for):
             self.emit('DEADLOCK', None, cycle=cycle)
 
@@ -96,6 +123,7 @@ class TrafficManager:
             request: Task-scoped request ID used for duplicate suppression.
             reason: Existing protocol reason string.
         """
+
         if request not in self.wait_notified:
             self.wait_notified.add(request)
             self.emit('RESERVE_WAIT', robot, request_id=request, reason=reason)
@@ -111,9 +139,11 @@ class TrafficManager:
         Returns:
             True only when the table releases matching, unblocked ownership.
         """
+
         if self.table.release(robot, token, clear):
             request_id, _ = self.active.pop(robot)
             self.finished.add(request_id)
             self.emit('RELEASE', robot, token=token)
             return True
+
         return False

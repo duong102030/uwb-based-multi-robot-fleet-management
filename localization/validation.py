@@ -1,4 +1,5 @@
 """Finite state checks at localization, sensor and motion integration boundaries."""
+
 from dataclasses import replace
 import math
 
@@ -19,7 +20,9 @@ def is_finite_pose(pose: Pose, now_s: float) -> bool:
         and 0 <= measured_s <= received_s <= now_s + timestamp tolerance.
         A numerically well-formed pose may still carry valid=False.
     """
+
     values = [getattr(pose, field) for field in POSE_NUMERIC_FIELDS]
+
     return (
         all(type(value) in (int, float) and math.isfinite(value) for value in values)
         and type(pose.valid) is bool
@@ -39,8 +42,12 @@ def invalid_pose_snapshot(previous: Pose | None, home_xy: tuple, now_s: float) -
     Returns:
         Pose with valid=False and source INVALID; never navigation feedback.
     """
+
+    # Reuse only an estimate or configured home; valid=False prevents this display fallback driving
+    # motion.
     if previous is not None and is_finite_pose(previous, now_s):
         return replace(previous, valid=False, source="INVALID")
+
     return Pose(*home_xy, 0., now_s, now_s, "INVALID", valid=False)
 
 
@@ -55,10 +62,12 @@ def validate_snapshot(now_s: float, poses: dict, robot_ids: set[str]) -> None:
     Raises:
         ValueError: For invalid time, robot set or nonfinite/malformed pose vectors.
     """
+
     if type(now_s) not in (int, float) or not math.isfinite(now_s) or now_s < 0:
         raise ValueError("Invalid simulation timestamp")
     if set(poses) != robot_ids:
         raise ValueError("Snapshot robot IDs differ from configured fleet")
+
     for pose in poses.values():
         if len(pose) != 3 or not all(type(v) in (int, float) and math.isfinite(v) for v in pose):
             raise ValueError("Snapshot must contain finite world XY/yaw vectors")
@@ -75,6 +84,10 @@ def validate_commands(commands: dict) -> None:
 
     This validates vectors, not reservation ownership or physical feasibility.
     """
+
     for command in commands.values():
-        if len(command) != 3 or not all(type(v) in (int, float) and math.isfinite(v) for v in command):
+        if (
+            len(command) != 3
+            or not all((type(v) in (int, float) and math.isfinite(v) for v in command))
+        ):
             raise ValueError("Motion commands must be finite world velocity vectors")

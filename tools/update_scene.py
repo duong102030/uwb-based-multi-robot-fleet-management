@@ -1,4 +1,5 @@
 """Refresh only the saved bridge source; preserve intentional scene geometry/cameras."""
+
 from pathlib import Path
 import argparse
 import sys
@@ -18,21 +19,27 @@ def update_scene(port: int) -> None:
 
     Geometry, tag positions, cameras and the standalone model are not rewritten.
     """
+
     world = load_json(ROOT / "config/warehouse.json")
     config = load_json(ROOT / "config/robots.json")
     validate_scene_configuration(world, config, 3)
     adapter = CoppeliaSimAdapter(world, config, 3, port)
+
     try:
         source = (ROOT / "simulation/scripts/fleet_bridge.lua").read_text()
         adapter.sim.setStringProperty(adapter.bridge, "code", source)
         adapter.sim.initScript(adapter.bridge)
         deadline = time.monotonic() + SCRIPT_READY_TIMEOUT_S
+
         while adapter.sim.getIntProperty(adapter.bridge, "scriptState") != 2:
             if time.monotonic() > deadline:
                 raise RuntimeError("Bridge did not initialize")
+
             time.sleep(.05)
+
         if adapter.sim.getStringProperty(adapter.bridge, "code") != source:
             raise RuntimeError("Bridge source differs from requested code")
+
         adapter.sim.saveScene(str(ROOT / "simulation/warehouse.ttt"))
         print("Saved scene bridge updated; geometry and model preserved")
     finally:
@@ -47,6 +54,7 @@ def main() -> None:
 
     This invokes update_scene, preserving model/geometry/camera state.
     """
+
     parser = argparse.ArgumentParser()
     parser.add_argument("port", nargs="?", type=int, default=23000)
     parser.add_argument("--port", dest="named_port", type=int)

@@ -1,4 +1,5 @@
 """Immutable messages for the seeded simulation-time transport protocol."""
+
 from dataclasses import dataclass, field
 
 
@@ -26,5 +27,6 @@ class Message:
         Raises:
             ValueError: If either protocol counter or creation time is negative.
         """
+
         if self.sequence < 0 or self.timestamp_sim_s < 0:
             raise ValueError('Invalid sequence/time')

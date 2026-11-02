@@ -1,4 +1,5 @@
 """Atomic-mode stop policy and reusable circle/AABB geometry in world meters."""
+
 import math
 
 from localization.validation import is_finite_pose
@@ -16,8 +17,10 @@ def circle_rect_clearance(x, y, r, box):
     Returns:
         Euclidean distance to the rectangle minus radius; negative means overlap.
     """
+
     dx = max(abs(x - box['x']) - box['size'][0] / 2, 0)
     dy = max(abs(y - box['y']) - box['size'][1] / 2, 0)
+
     return math.hypot(dx, dy) - r
 
 
@@ -30,6 +33,7 @@ class SafetyController:
 
     def __init__(self, config):
         """Store effective robot settings for the atomic stop envelope."""
+
         self.c = config
 
     def check(self, pose, now, command, clearance, valid_grant):
@@ -46,14 +50,26 @@ class SafetyController:
             INVALID_LOCALIZATION, LOCALIZATION_STALE, NO_VALID_GRANT, OBSTACLE,
             or None if all checks permit this command.
         """
+
         if not is_finite_pose(pose, now):
             return 'INVALID_LOCALIZATION'
         if not pose.valid or now - pose.measured_s > self.c['localization_timeout_s']:
             return 'LOCALIZATION_STALE'
         if not valid_grant:
             return 'NO_VALID_GRANT'
+
         robot_speed_mps = math.hypot(command[0], command[1])
-        stopping_distance_m = robot_speed_mps * robot_speed_mps / (2 * self.c['acceleration_mps2']) + robot_speed_mps * self.c['dt_s'] + self.c['safety_margin_m']
+        # Atomic mode retains its existing kinematic stop envelope, separate from timed payload
+        # braking.
+        stopping_distance_m = (
+            (
+                robot_speed_mps * robot_speed_mps / (2 * self.c['acceleration_mps2'])
+                + robot_speed_mps * self.c['dt_s']
+            )
+            + self.c['safety_margin_m']
+        )
+
         if robot_speed_mps > 0 and clearance < stopping_distance_m:
             return 'OBSTACLE'
+
         return None

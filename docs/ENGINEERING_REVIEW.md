@@ -1,5 +1,42 @@
 # Engineering review — 2026-11-02
 
+## Rà soát rule 1–12 và chỉnh khoảng trắng
+
+Bản trước có docstring nhưng vẫn dồn nhiều pha xử lý vào một block. Đợt này chỉnh trực tiếp khoảng trắng và line wrapping trên source ở commit nền `f3a909d`: giữa module header/imports/constants, class docstring/method, và các pha validation, state mutation, scheduling, actuation, publication. Các phép gán liên quan vẫn đi cùng nhóm. Dashboard tách rõ phần requests, render, refresh và initialization; HTML có khoảng trống giữa section/form groups, CSS có nhãn nhóm, Bash launcher tách argument qua line continuation.
+
+Đối chiếu từng rule và bằng chứng máy đọc: [rules_layout_review_20261102.json](../results/rules_layout_review_20261102.json). Đây là review có phạm vi cụ thể, không phải phần trăm tuân thủ tự động mọi yêu cầu ngữ nghĩa.
+
+| Rule | Đối chiếu trong đợt này |
+| --- | --- |
+| 1 — Naming | Giữ identifiers/API/callback/JSON keys; AST so sánh cả tên biến. Các alias public `c`, `s` vẫn được tài liệu hóa. |
+| 2 — Documentation | Giữ nguyên nội dung docstrings; thêm dòng trống để tách tài liệu và implementation. Headers/JSDoc vẫn đầy đủ trong phạm vi inventory. |
+| 3 — Comments | Làm rõ truth chỉ dùng cho synthetic fault injection và thứ tự atomic arbitration; không thêm comment mô tả từng phép gán. |
+| 4 — Formatting | Tách nhóm logic, wrap call/condition/signature dài; một dòng trống trong block, hai giữa declaration cấp module. Không thêm dependency formatter. |
+| 5 — Architecture | Giữ main-thread stepping, HTTP queue/drain, atomic/timed, truth boundary, clocks và frames. |
+| 6 — Organization | Giữ HTML/CSS/JS riêng và whitelist asset routes; không chia module cơ học theo số dòng. |
+| 7 — Constants | Không thay đổi literal/constant/config/safety thresholds; không thêm fallback hoặc numeric policy. |
+| 8 — Decisions | Không phát sinh quyết định RPC/recovery/timing hoặc yêu cầu vật lý mới; phạm vi là readability đã được user yêu cầu. |
+| 9 — Verification | Chạy pytest hiện tại, JavaScript fake DOM, AST/argv/HTML/CSS comparisons và syntax checks; phân biệt rõ bằng chứng lịch sử. |
+| 10 — Language safeguards | Giữ cleanup, error handling, validation, process ownership và DOM/textContent; Bash argv, HTML attributes/text, CSS declarations được so sánh. |
+| 11 — Imports | Giữ nguyên imports/order/path initialization/optional backend loading; không có import trong hàm hoặc dependency mới. |
+| 12 — Delivery | Report và JUnit mới, không ghi đè lịch sử; ghi rõ lệnh chạy, kết quả và giới hạn. |
+
+Kiểm chứng đã thực thi:
+
+```bash
+.venv/bin/python -m pytest -q --junitxml=results/rules_layout_unit_20261102.xml
+.venv/bin/python -m compileall -q main.py adapters communication config fleet localization planning robot tools tests
+bash -n setup.sh run_demo.sh open_project.sh
+git diff --check
+.venv/bin/python /tmp/check_layout.py
+```
+
+- **110 tests passed in 19.20s**, không failure/error/skip. [JUnit mới](../results/rules_layout_unit_20261102.xml).
+- **51/51 Python file giữ nguyên AST**, gồm tên biến, giá trị, thứ tự biểu thức và docstrings; 44 file có layout thay đổi. Script kiểm so sánh bản trước/sau lưu tạm trong `/tmp/rules_layout_before.json`.
+- **12 JavaScript fake-DOM checks đạt** qua `runDashboardLogicTests(appSource)` trên V8; selector order giữ nguyên.
+- Bash tokenized argv, HTML tags/attributes/text và CSS declarations khớp bản trước. Compileall, Bash syntax, diff check exit 0.
+- `AGENTS.md`, dependency files, config JSON, Lua bridge, saved scene và model giữ nguyên. Không chạy lại CoppeliaSim trong đợt whitespace này; kết quả native của các đợt trước là lịch sử. Chưa kiểm browser layout/click/keyboard thật trong lượt này; không có bằng chứng hardware/RF/braking mới.
+
 ## Follow-up: documentation, naming và readability
 
 Sau audit chi tiết của user, đã sửa các thiếu sót được ghi tại [source_rules_audit_20261102.json](../results/source_rules_audit_20261102.json). Kết quả kiểm tra sau sửa: [source_rules_followup_20261102.json](../results/source_rules_followup_20261102.json). Phần bên dưới mục follow-up này giữ lại bằng chứng của đợt trước; **104 test ở đợt trước không phải số test mới nhất**.

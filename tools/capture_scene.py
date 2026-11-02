@@ -3,6 +3,7 @@
 This replaces the simulator's stopped scene and the existing documentation PNG;
 it never starts/steps simulation. RGB rows are inverted for PNG top-down order.
 """
+
 from pathlib import Path
 import struct
 import sys
@@ -31,7 +32,9 @@ def encode_png_chunk(name: str, payload: bytes) -> bytes:
     Returns:
         Length, type, payload and CRC bytes as required by PNG chunk framing.
     """
+
     chunk_tag = name.encode()
+
     return (struct.pack('!I', len(payload)) + chunk_tag + payload
             + struct.pack('!I', zlib.crc32(chunk_tag + payload) & 0xffffffff))
 
@@ -47,26 +50,46 @@ def capture(port: int) -> None:
         OSError: If the PNG cannot be written.
         Exception: Simulator/RPC failures propagate after owned client cleanup.
     """
+
     with open_simulator_client(port) as client:
         sim = client.require('sim')
+
         if sim.getSimulationState() != sim.simulation_stopped:
             raise RuntimeError('Stop simulation before capturing scene')
+
         sim.loadScene(str(ROOT / 'simulation/warehouse.ttt'))
         time.sleep(SCENE_LOAD_SETTLE_S)
         camera_handle = sim.getObject('/Warehouse/Cameras/Overview')
         sim.handleVisionSensor(camera_handle)
         image_bytes, image_size = sim.getVisionSensorImg(camera_handle)
         width_px, height_px = image_size
+
         if isinstance(image_bytes, str):
             image_bytes = image_bytes.encode('latin1')
+
         # Native sensor rows run bottom-up; PNG filter byte 0 means no filtering.
         rows = b''.join(
-            b'\0' + image_bytes[row * width_px * RGB_CHANNEL_COUNT:(row + 1) * width_px * RGB_CHANNEL_COUNT]
+            (
+                b'\x00'
+                + image_bytes[row * width_px * RGB_CHANNEL_COUNT:(row + 1) * width_px * RGB_CHANNEL_COUNT]
+            )
             for row in reversed(range(height_px))
         )
         png_bytes = (
             b'\x89PNG\r\n\x1a\n'
-            + encode_png_chunk('IHDR', struct.pack('!2I5B', width_px, height_px, PNG_BIT_DEPTH, PNG_RGB_COLOR_TYPE, 0, 0, 0))
+            + encode_png_chunk(
+                'IHDR',
+                struct.pack(
+                    '!2I5B',
+                    width_px,
+                    height_px,
+                    PNG_BIT_DEPTH,
+                    PNG_RGB_COLOR_TYPE,
+                    0,
+                    0,
+                    0,
+                ),
+            )
             + encode_png_chunk('IDAT', zlib.compress(rows))
             + encode_png_chunk('IEND', b'')
         )

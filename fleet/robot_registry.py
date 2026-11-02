@@ -1,4 +1,5 @@
 """Mutable robot status records owned by the simulation thread."""
+
 from dataclasses import dataclass
 
 

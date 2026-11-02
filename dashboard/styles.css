@@ -1,4 +1,5 @@
 /* Local dashboard: base styles, layout, components, and narrow-screen rules. */
+/* Base typography and page colors. */
 body {
   background: #101c29;
   color: #eaf0f5;
@@ -15,12 +16,14 @@ h1 {
   color: #9db3c6;
 }
 
+/* Page layout. */
 .grid {
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
   gap: 24px;
 }
 
+/* Map component. */
 svg {
   background: #182b3b;
   width: 100%;
@@ -32,6 +35,7 @@ svg text {
   font: 2.6px system-ui;
 }
 
+/* Operating controls and keyboard focus. */
 select,
 input,
 button {
@@ -59,6 +63,7 @@ button:disabled {
   margin-bottom: 12px;
 }
 
+/* Live/stale state feedback. */
 #summary {
   margin: 18px 0;
   font-size: 19px;
@@ -72,6 +77,7 @@ button:disabled {
   opacity: 0.5;
 }
 
+/* Map options and fleet table. */
 .overlays {
   display: flex;
   flex-wrap: wrap;
@@ -97,6 +103,7 @@ th {
   border-bottom: 1px solid #304456;
 }
 
+/* Narrow viewport layout. */
 @media (max-width: 900px) {
   body {
     margin: 12px;

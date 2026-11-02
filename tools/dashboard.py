@@ -3,6 +3,7 @@
 Only explicitly listed assets are served. Snapshots use simulation timestamps,
 world-frame XY/yaw and SI measurements. APPLIED is not task completion.
 """
+
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -40,6 +41,7 @@ class Dashboard:
 
         HTTP request threads only enqueue commands/read synchronized publications.
         """
+
         self.lock = threading.Lock()
         self.data = {}
         self.commands = queue.Queue(maxsize=COMMAND_QUEUE_CAPACITY)
@@ -51,6 +53,7 @@ class Dashboard:
 
             def setup(self):
                 """Bound incomplete body reads so clients cannot strand request threads."""
+
                 super().setup()
                 self.connection.settimeout(REQUEST_TIMEOUT_S)
 
@@ -64,6 +67,7 @@ class Dashboard:
 
                 Disconnected viewers do not invalidate fleet state or command receipts.
                 """
+
                 try:
                     self.send_response(status)
                     self.send_header("Content-Type", content_type)
@@ -85,22 +89,27 @@ class Dashboard:
                 Raises:
                     ValueError: If response values cannot be serialized as finite JSON.
                 """
+
                 encoded = json.dumps(body, allow_nan=False).encode()
                 self.reply_bytes(status, encoded, "application/json")
 
             def do_GET(self):
                 """Serve only the state endpoint and explicit static asset whitelist."""
+
                 if self.path == "/api/state":
                     with dashboard.lock:
                         body = {**dashboard.data, "commands": dict(dashboard.receipts)}
+
                     self.reply(200, body)
                 elif self.path in STATIC_ASSETS:
                     filename, content_type = STATIC_ASSETS[self.path]
+
                     try:
                         body = (ASSET_ROOT / filename).read_bytes()
                     except OSError:
                         self.reply(500, {"error": "Dashboard asset unavailable"})
                         return
+
                     self.reply_bytes(200, body, content_type)
                 else:
                     self.reply(404, {"error": "Unknown endpoint"})
@@ -116,37 +125,56 @@ class Dashboard:
                 The simulation thread later applies/rejects it through Dashboard.drain.
                 All errors shown here are request errors, not task-completion outcomes.
                 """
+
                 if self.path not in ("/api/tasks", "/api/pause"):
                     self.reply(404, {"error": "Unknown endpoint"})
                     return
+
                 origin = self.headers.get("Origin")
+
                 if origin and urlsplit(origin).netloc != self.headers.get("Host"):
                     self.reply(403, {"error": "Cross-origin command rejected"})
                     return
+
                 if self.headers.get("Content-Type", "").split(";")[0] != "application/json":
                     self.reply(415, {"error": "Use application/json"})
                     return
+
                 try:
                     length = int(self.headers.get("Content-Length", "0"))
+
                     if not 0 < length <= MAX_BODY_BYTES:
                         raise ValueError(f"Command body must be 1–{MAX_BODY_BYTES} bytes")
+
                     raw_body = self.rfile.read(length)
+
                     if len(raw_body) != length:
                         raise ValueError("Incomplete command body")
-                    body = json.loads(raw_body, parse_constant=reject_json_constant, parse_float=parse_finite_float)
+
+                    body = json.loads(
+                        raw_body,
+                        parse_constant=reject_json_constant,
+                        parse_float=parse_finite_float,
+                    )
+
                     if not isinstance(body, dict):
                         raise ValueError("Command must be an object")
                     if self.path == "/api/pause" and type(body.get("paused")) is not bool:
                         raise ValueError("paused must be boolean")
+
                     command_id = uuid.uuid4().hex
+
                     with dashboard.lock:
                         if not dashboard.data.get("control_enabled"):
                             raise ValueError("Use a timed coordination scenario")
+
                         if dashboard.commands.full() or not dashboard.make_receipt_room():
                             self.reply(429, {"error": "Command queue full"})
                             return
+
                         dashboard.receipts[command_id] = {"status": "QUEUED"}
                         dashboard.commands.put_nowait((command_id, self.path, body))
+
                     self.reply(202, {"command_id": command_id, "status": "QUEUED"})
                 except (ValueError, TypeError, UnicodeError) as error:
                     self.reply(400, {"error": str(error)})
@@ -163,12 +191,16 @@ class Dashboard:
 
     def make_receipt_room(self) -> bool:
         """Evict an old terminal receipt under lock; retain all queued receipts."""
+
         if len(self.receipts) < RECEIPT_CAPACITY:
             return True
+
         for command_id, receipt in self.receipts.items():
             if receipt["status"] != "QUEUED":
                 del self.receipts[command_id]
+
                 return True
+
         return False
 
     def drain(self, fleet) -> None:
@@ -180,22 +212,27 @@ class Dashboard:
         Updates each receipt to APPLIED or REJECTED under lock. APPLIED means the
         command applied, not that a task completed. No simulator step occurs here.
         """
+
         for _ in range(COMMAND_QUEUE_CAPACITY):
             try:
                 command_id, path, body = self.commands.get_nowait()
             except queue.Empty:
                 break
+
             try:
                 if not hasattr(fleet, "submit"):
                     raise ValueError("Live control requires timed coordination")
+
                 if path == "/api/tasks":
                     result = fleet.submit(body)
                 else:
                     fleet.set_paused(body["paused"])
                     result = {"paused": body["paused"]}
+
                 receipt = {"status": "APPLIED", "result": result}
             except (ValueError, KeyError, TypeError) as error:
                 receipt = {"status": "REJECTED", "error": str(error)}
+
             with self.lock:
                 self.receipts[command_id] = receipt
 
@@ -212,7 +249,9 @@ class Dashboard:
         The main thread calls this method; HTTP threads read the published snapshot
         under lock. It does not mutate the fleet or correct localization from truth.
         """
+
         robots = {}
+
         for robot_id, agent in fleet.agents.items():
             pose = fleet.poses[robot_id]
             velocity = getattr(fleet, "velocities", {}).get(robot_id, agent.nav.velocity)
@@ -226,6 +265,7 @@ class Dashboard:
                 "task": agent.status.task_id, "waiting_s": agent.wait_s,
                 "route": agent.route, "cruise": getattr(fleet, "cruise", {}).get(robot_id, {}),
             }
+
         with self.lock:
             self.data = {
                 "time_s": now, "phase_s": getattr(fleet, "observation_phase", now),
@@ -239,6 +279,7 @@ class Dashboard:
 
     def close(self) -> None:
         """Stop and join the owned HTTP listener; do not touch other services."""
+
         self.server.shutdown()
         self.server.server_close()
         self.thread.join(timeout=2)

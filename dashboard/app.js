@@ -1,4 +1,5 @@
 /** Local dashboard: API requests, synchronized snapshots, SVG rendering and UI events. */
+
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 const STATE_POLL_INTERVAL_MS = 500;
 const REQUEST_TIMEOUT_MS = 3000;
@@ -6,11 +7,16 @@ const MAP_UNITS_PER_METER = 10;
 const MAP_PADDING_UNITS = 10;
 const ROBOT_COLORS = ['#41d5e1', '#ffc35c', '#cba4ff'];
 const ZONE_COLORS = {
-  FREE: '#33c781', RESERVED: '#ffbc43', OCCUPIED: '#f35b68', BLOCKED: '#7c8490',
+  FREE: '#33c781',
+  RESERVED: '#ffbc43',
+  OCCUPIED: '#f35b68',
+  BLOCKED: '#7c8490',
 };
 
 let commandId = null;
 let isStateRequestPending = false;
+
+// DOM construction and HTTP requests.
 
 /**
  * Create SVG content without interpreting labels as HTML.
@@ -21,12 +27,15 @@ let isStateRequestPending = false;
  */
 function createSvgElement(tag, attributes, label) {
   const element = document.createElementNS(SVG_NAMESPACE, tag);
+
   for (const [name, value] of Object.entries(attributes)) {
     element.setAttribute(name, value);
   }
+
   if (label !== undefined) {
     element.textContent = label;
   }
+
   return element;
 }
 
@@ -40,17 +49,22 @@ function createSvgElement(tag, attributes, label) {
 async function requestJson(path, options = {}) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
   try {
     const response = await fetch(path, { ...options, signal: controller.signal });
+
     let body;
+
     try {
       body = await response.json();
     } catch {
       throw new Error(`Phản hồi JSON không hợp lệ (HTTP ${response.status})`);
     }
+
     if (!response.ok) {
       throw new Error(body.error || `HTTP ${response.status}`);
     }
+
     return body;
   } finally {
     clearTimeout(timeoutId);
@@ -71,6 +85,7 @@ function validateState(state) {
       || !Number.isFinite(state.robot_radius_m) || state.robot_radius_m <= 0) {
     throw new Error('Snapshot chưa sẵn sàng hoặc sai cấu trúc');
   }
+
   for (const robotState of Object.values(state.robots)) {
     if (!Array.isArray(robotState.pose) || robotState.pose.length !== 3
         || !robotState.pose.every(Number.isFinite)
@@ -82,6 +97,8 @@ function validateState(state) {
   }
 }
 
+// Rendering: selectors and API field names remain synchronized with index.html.
+
 /**
  * Reconcile select options while preserving the user's selection when possible.
  * @param {string} selector - Existing select element selector.
@@ -91,17 +108,21 @@ function validateState(state) {
 function renderOptions(selector, values) {
   const select = document.querySelector(selector);
   const existingValues = Array.from(select.options, option => option.value);
+
   if (JSON.stringify(existingValues) === JSON.stringify(values)) {
     return;
   }
+
   const selectedValue = select.value;
   select.replaceChildren();
+
   for (const value of values) {
     const option = document.createElement('option');
     option.value = value;
     option.textContent = value;
     select.append(option);
   }
+
   if (values.includes(selectedValue)) {
     select.value = selectedValue;
   }
@@ -128,15 +149,18 @@ function renderMap(state) {
   const warehouse = state.warehouse;
   const scale = MAP_UNITS_PER_METER;
   const [width, height] = warehouse.size.map(value => value * scale);
+
   map.setAttribute('viewBox', [
     -width / 2 - MAP_PADDING_UNITS, -height / 2 - MAP_PADDING_UNITS,
     width + 2 * MAP_PADDING_UNITS, height + 2 * MAP_PADDING_UNITS,
   ].join(' '));
+
   map.replaceChildren();
   map.append(createSvgElement('rect', {
     x: -width / 2, y: -height / 2, width, height,
     fill: 'none', stroke: '#688092', 'stroke-width': 1,
   }));
+
   for (const edge of warehouse.edges) {
     const source = warehouse.nodes[edge.from];
     const target = warehouse.nodes[edge.to];
@@ -146,6 +170,7 @@ function renderMap(state) {
       stroke: '#354e61', 'stroke-width': 1,
     }));
   }
+
   for (const rack of warehouse.racks) {
     map.append(createSvgElement('rect', {
       x: (rack.x - rack.size[0] / 2) * scale,
@@ -153,10 +178,12 @@ function renderMap(state) {
       width: rack.size[0] * scale, height: rack.size[1] * scale,
       fill: '#667c8e', rx: 1,
     }));
+
     map.append(createSvgElement('text', {
       x: rack.x * scale, y: -rack.y * scale, fill: 'white', 'text-anchor': 'middle',
     }, rack.id));
   }
+
   for (const [zoneId, zone] of Object.entries(warehouse.zones)) {
     const zoneState = state.zones[zoneId]?.state || 'FREE';
     map.append(createSvgElement('rect', {
@@ -164,24 +191,30 @@ function renderMap(state) {
       width: 2 * zone.half_size * scale, height: 2 * zone.half_size * scale,
       fill: ZONE_COLORS[zoneState], opacity: 0.25,
     }));
+
     map.append(createSvgElement('text', {
       x: zone.x * scale, y: -zone.y * scale - 6,
       fill: ZONE_COLORS[zoneState], 'text-anchor': 'middle',
     }, zoneId));
   }
+
   for (const [stationName, nodeId] of Object.entries(warehouse.stations)) {
     const position = warehouse.nodes[nodeId];
+
     map.append(createSvgElement('text', {
       x: position.x * scale, y: -position.y * scale + 7,
       fill: '#b8d2e6', 'text-anchor': 'middle',
     }, stationName));
   }
+
   const robots = Object.entries(state.robots);
+
   if (document.querySelector('#routes').checked) {
     robots.forEach(([, robotState], index) => {
       if (!robotState.task) {
         return;
       }
+
       const points = robotState.route.map(nodeId => warehouse.nodes[nodeId])
         .filter(Boolean).map(position => `${position.x * scale},${-position.y * scale}`).join(' ');
       map.append(createSvgElement('polyline', {
@@ -190,6 +223,7 @@ function renderMap(state) {
       }));
     });
   }
+
   robots.forEach(([robotId, robotState], index) => {
     if (document.querySelector('#distances').checked && robotState.speed_mps > 0.01
         && robotState.cruise?.d_safety_m != null) {
@@ -201,17 +235,21 @@ function renderMap(state) {
         stroke: '#ff9977', 'stroke-width': 1, 'stroke-dasharray': '1 1',
       }));
     }
+
     const radius = state.robot_radius_m * scale;
+
     if (document.querySelector('#truth').checked && robotState.ground_truth) {
       map.append(createSvgElement('circle', {
         cx: robotState.ground_truth[0] * scale, cy: -robotState.ground_truth[1] * scale,
         r: radius, fill: 'none', stroke: '#fff', 'stroke-dasharray': '1 1',
       }));
     }
+
     map.append(createSvgElement('circle', {
       cx: robotState.pose[0] * scale, cy: -robotState.pose[1] * scale, r: radius,
       fill: robotState.state === 'FAULT' ? '#f66' : ROBOT_COLORS[index % ROBOT_COLORS.length],
     }));
+
     map.append(createSvgElement('text', {
       x: robotState.pose[0] * scale, y: -robotState.pose[1] * scale - 4,
       fill: 'white', 'text-anchor': 'middle',
@@ -229,16 +267,21 @@ function renderState(state) {
   document.querySelector('#summary').textContent =
     `Thời gian mô phỏng: ${state.time_s.toFixed(1)} s · Hoàn thành: ${state.completed}/${state.total}`
     + ` · Nhịp điều phối: ${state.time_scale.toFixed(2)}` + (state.fault ? ` · FAULT: ${state.fault}` : '');
+
   renderOptions('#robot', Object.keys(state.robots));
   renderOptions('#station', Object.keys(state.warehouse.stations));
   setControlAvailability(state.control_enabled && !state.fault);
+
   if (commandId && state.commands?.[commandId]) {
     const receipt = state.commands[commandId];
     document.querySelector('#feedback').textContent = receipt.status + (receipt.error ? `: ${receipt.error}` : '');
   }
+
   renderMap(state);
+
   const rows = document.querySelector('#rows');
   rows.replaceChildren();
+
   for (const [robotId, robotState] of Object.entries(state.robots)) {
     const cruise = robotState.cruise;
     const rowValues = [
@@ -248,21 +291,29 @@ function renderState(state) {
       `${robotState.source} · ${robotState.age_s.toFixed(2)} s · ±${robotState.uncertainty_m.toFixed(2)} m`
         + (robotState.valid ? '' : ' INVALID'),
     ];
+
     const row = document.createElement('tr');
+
     for (const value of rowValues) {
       const cell = document.createElement('td');
       cell.textContent = value;
       row.append(cell);
     }
+
     rows.append(row);
   }
+
   document.querySelector('#queue').textContent = 'Hàng đợi: '
     + ((state.queue || []).map(task => `${task.robot} → ${task.stops.join(' → ')}`).join(' | ') || 'Trống');
+
   document.querySelector('#zones').textContent = Object.keys(state.warehouse.zones)
     .map(zoneId => `${zoneId}: ${state.zones[zoneId]?.state || 'FREE'} (${state.zones[zoneId]?.owner || '—'})`).join(' · ');
+
   document.querySelector('#summary').dataset.liveState = 'live';
   document.querySelector('#map').dataset.liveState = 'live';
 }
+
+// State refresh and command submission.
 
 /**
  * Refresh state once; concurrent calls return without starting another request.
@@ -273,9 +324,12 @@ async function updateState() {
   if (isStateRequestPending) {
     return;
   }
+
   isStateRequestPending = true;
+
   try {
     const state = await requestJson('/api/state');
+
     validateState(state);
     renderState(state);
   } catch (error) {
@@ -297,11 +351,15 @@ async function updateState() {
 async function sendCommand(path, body) {
   try {
     const receipt = await requestJson(path, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
     });
+
     if (typeof receipt.command_id !== 'string' || receipt.status !== 'QUEUED') {
       throw new Error('Receipt không hợp lệ');
     }
+
     commandId = receipt.command_id;
     document.querySelector('#feedback').textContent = 'QUEUED';
   } catch (error) {
@@ -312,6 +370,7 @@ async function sendCommand(path, body) {
 // defer guarantees that the form and map exist before event registration.
 document.querySelector('#dispatch').addEventListener('submit', event => {
   event.preventDefault();
+
   sendCommand('/api/tasks', {
     id: `UI-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`,
     robot: document.querySelector('#robot').value,
@@ -319,7 +378,15 @@ document.querySelector('#dispatch').addEventListener('submit', event => {
     payload_kg: Number(document.querySelector('#payload').value),
   });
 });
-document.querySelector('#pause').addEventListener('click', () => sendCommand('/api/pause', { paused: true }));
-document.querySelector('#resume').addEventListener('click', () => sendCommand('/api/pause', { paused: false }));
+
+document.querySelector('#pause').addEventListener(
+  'click',
+  () => sendCommand('/api/pause', { paused: true }),
+);
+document.querySelector('#resume').addEventListener(
+  'click',
+  () => sendCommand('/api/pause', { paused: false }),
+);
+
 setInterval(updateState, STATE_POLL_INTERVAL_MS);
 updateState();

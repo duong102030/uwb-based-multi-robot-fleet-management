@@ -1,4 +1,5 @@
 """Pose boundary records and explicitly selected L0 truth localization."""
+
 from dataclasses import dataclass
 
 
@@ -42,4 +43,5 @@ class GroundTruth:
         Returns:
             A valid zero-uncertainty L0 pose with evaluator reference coordinates.
         """
+
         return Pose(*truth, now, now, 'L0', truth_x=truth[0], truth_y=truth[1])

@@ -1,4 +1,5 @@
 """Launch a GUI simulator and command, then clean up only the owned process group."""
+
 from pathlib import Path
 import argparse
 import os
@@ -30,11 +31,14 @@ def validate_launch(simulator_root: Path, port: int) -> Path:
         ValueError: For an out-of-range port.
         RuntimeError: If a listener already owns the requested port.
     """
+
     executable = simulator_root / "coppeliaSim.sh"
+
     if not executable.is_file() or not os.access(executable, os.X_OK):
         raise FileNotFoundError(f"Simulator executable unavailable: {executable}")
     if not 1 <= port <= 65535:
         raise ValueError("Simulator port must be in 1..65535")
+
     try:
         with socket.create_connection(("127.0.0.1", port), timeout=STARTUP_POLL_S):
             raise RuntimeError(f"Port {port} already in use; launcher will not stop its owner")
@@ -51,23 +55,29 @@ def stop_owned_simulator(process) -> None:
     Uses a wall-clock TERM grace period before KILL; never searches/kills arbitrary
     listeners. Missing process groups are tolerated; other OS errors propagate.
     """
+
     try:
         os.killpg(process.pid, signal.SIGTERM)
     except ProcessLookupError:
         pass
+
     deadline = time.monotonic() + SHUTDOWN_TIMEOUT_S
+
     while time.monotonic() < deadline:
         process.poll()
+
         try:
             os.killpg(process.pid, 0)
         except ProcessLookupError:
             break
+
         time.sleep(.05)
     else:
         try:
             os.killpg(process.pid, signal.SIGKILL)
         except ProcessLookupError:
             pass
+
     process.wait()
 
 
@@ -84,15 +94,21 @@ def main() -> int:
 
     Creates a new diagnostic log. It does not own preexisting simulator sessions.
     """
+
     parser = argparse.ArgumentParser()
-    parser.add_argument("--sim-dir", default=os.environ.get("COPPELIASIM_ROOT", DEFAULT_SIMULATOR_ROOT))
+    parser.add_argument(
+        '--sim-dir',
+        default=os.environ.get('COPPELIASIM_ROOT', DEFAULT_SIMULATOR_ROOT),
+    )
     parser.add_argument("--port", type=int, default=23000)
     parser.add_argument("--gui", action="store_true", default=True, help="Validated GUI mode")
     parser.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     command = args.command[1:] if args.command[:1] == ["--"] else args.command
+
     if not command:
         parser.error("Provide command after --")
+
     simulator_root = Path(args.sim_dir)
     executable = validate_launch(simulator_root, args.port)
     results = ROOT / "results"
@@ -102,6 +118,7 @@ def main() -> int:
     environment = os.environ.copy()
     environment["PATH"] = str(ROOT / ".venv/bin") + os.pathsep + environment["PATH"]
     print(f"Simulator log: {log_path}", file=sys.stderr, flush=True)
+
     with log_path.open("x") as log:
         process = subprocess.Popen(
             [str(executable), f"-GzmqRemoteApi.rpcPort={args.port}",
@@ -110,10 +127,12 @@ def main() -> int:
             start_new_session=True,
         )
         primary_error = None
+
         try:
             for _ in range(STARTUP_ATTEMPTS):
                 if process.poll() is not None:
                     raise RuntimeError(f"Simulator exited before RPC startup; see {log_path}")
+
                 try:
                     with socket.create_connection(("127.0.0.1", args.port), timeout=STARTUP_POLL_S):
                         break
@@ -121,6 +140,7 @@ def main() -> int:
                     time.sleep(STARTUP_POLL_S)
             else:
                 raise TimeoutError(f"Simulator did not start in 30 s; see {log_path}")
+
             return subprocess.call(command, cwd=ROOT, env=environment)
         except BaseException as error:
             primary_error = error
@@ -131,6 +151,7 @@ def main() -> int:
             except OSError as cleanup_error:
                 if primary_error is None:
                     raise
+
                 primary_error.add_note(f"Owned simulator cleanup failed: {cleanup_error}")
 
 

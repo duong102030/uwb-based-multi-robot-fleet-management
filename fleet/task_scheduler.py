@@ -1,4 +1,5 @@
 """Simulation-thread task queue; selection preserves order among eligible tasks."""
+
 from collections import deque
 
 
@@ -14,9 +15,12 @@ class TaskScheduler:
         Raises:
             ValueError: If task IDs are duplicated.
         """
+
         task_ids = [task['id'] for task in tasks]
+
         if len(task_ids) != len(set(task_ids)):
             raise ValueError('Duplicate task IDs')
+
         self.queue = deque(tasks)
 
     def take(self, robot: str) -> dict | None:
@@ -28,8 +32,10 @@ class TaskScheduler:
         Returns:
             The original task dictionary, or None if no pending task is eligible.
         """
+
         for task in list(self.queue):
             if task.get('robot', robot) == robot:
                 self.queue.remove(task)
                 return task
+
         return None
