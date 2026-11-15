@@ -34,6 +34,7 @@ def mock_terminal_input(monkeypatch: pytest.MonkeyPatch, input_text: str) -> Non
     monkeypatch.setattr(with_sim.sys, "stdin", input_stream)
 
 
+@pytest.mark.integration
 def test_first_run_retries_and_saves_then_reuses(
     installation, tmp_path, monkeypatch, capsys
 ):
@@ -47,6 +48,7 @@ def test_first_run_retries_and_saves_then_reuses(
     assert with_sim.resolve_simulator_directory(config_path=config_path) == installation
 
 
+@pytest.mark.integration
 def test_overrides_and_reconfiguration(installation, tmp_path, monkeypatch):
     """CLI wins over environment; explicit reconfiguration replaces stale data."""
     config_path = tmp_path / "config.json"
@@ -67,6 +69,7 @@ def test_overrides_and_reconfiguration(installation, tmp_path, monkeypatch):
     assert json.loads(config_path.read_text())["simulator_root"] == str(installation)
 
 
+@pytest.mark.unit
 def test_missing_noninteractive_configuration(installation, tmp_path, monkeypatch):
     """Unconfigured automation fails rather than prompting or creating files."""
     config_path = tmp_path / "config.json"
@@ -80,6 +83,7 @@ def test_missing_noninteractive_configuration(installation, tmp_path, monkeypatc
     "saved_data",
     ['{}', '[]', '{invalid', '{"simulator_root": "/missing"}'],
 )
+@pytest.mark.integration
 def test_invalid_saved_configuration(installation, tmp_path, saved_data):
     """Corrupt or stale configuration is reported without silently replacing it."""
     config_path = tmp_path / "config.json"
@@ -89,6 +93,7 @@ def test_invalid_saved_configuration(installation, tmp_path, saved_data):
     assert config_path.read_text() == saved_data
 
 
+@pytest.mark.unit
 def test_cancelled_prompt_and_nonexecutable(installation, tmp_path, monkeypatch):
     """EOF cancels cleanly; a nonexecutable script cannot be configured."""
     mock_terminal_input(monkeypatch, "")
@@ -100,6 +105,7 @@ def test_cancelled_prompt_and_nonexecutable(installation, tmp_path, monkeypatch)
 
 
 @pytest.mark.parametrize("explicit_directory", ["", "   "])
+@pytest.mark.unit
 def test_empty_override_does_not_fall_back(
     installation, tmp_path, monkeypatch, explicit_directory
 ):
@@ -117,6 +123,7 @@ def test_empty_override_does_not_fall_back(
     assert config_path.read_text() == saved_data
 
 
+@pytest.mark.unit
 def test_home_directory_expansion(installation, tmp_path, monkeypatch):
     """Home notation resolves before validating an installation with spaces."""
     monkeypatch.setattr(
@@ -126,6 +133,7 @@ def test_home_directory_expansion(installation, tmp_path, monkeypatch):
     assert selected_directory == installation
 
 
+@pytest.mark.unit
 def test_save_failure_is_reported(installation, tmp_path, monkeypatch, capsys):
     """A failed configuration write must not be reported as successful setup."""
     config_path = tmp_path / "config.json"
@@ -140,6 +148,7 @@ def test_save_failure_is_reported(installation, tmp_path, monkeypatch, capsys):
     assert "Đã lưu" not in capsys.readouterr().err
 
 
+@pytest.mark.integration
 def test_configure_only_cli_does_not_launch(installation, monkeypatch, capsys):
     """CLI prints only the selected path and returns zero without launch side effects."""
     monkeypatch.setattr(
@@ -167,6 +176,7 @@ def test_configure_only_cli_does_not_launch(installation, monkeypatch, capsys):
     write_config.assert_not_called()
 
 
+@pytest.mark.integration
 def test_configure_only_cli_rejects_empty_path(installation, monkeypatch, capsys):
     """CLI reports invalid explicit configuration with exit code 2 and no path output."""
     monkeypatch.setenv("COPPELIASIM_ROOT", str(installation))

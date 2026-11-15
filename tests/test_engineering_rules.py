@@ -52,6 +52,7 @@ def setup_data():
     sorted((ROOT / 'config/scenarios').glob('*.json')),
     ids=lambda path: path.stem,
 )
+@pytest.mark.unit
 def test_shipped_scenarios_validate_before_side_effects(scenario_path):
     """Every shipped scenario must satisfy preflight after its effective overrides."""
 
@@ -66,6 +67,7 @@ def test_shipped_scenarios_validate_before_side_effects(scenario_path):
     'key,value',
     [('dt_s', 0), ('dt_s', math.nan), ('max_speed_mps', math.inf), ('heartbeat_timeout_s', True)],
 )
+@pytest.mark.unit
 def test_invalid_effective_numeric_config(setup_data, key, value):
     """Invalid effective numeric settings must fail validation before execution."""
 
@@ -80,6 +82,7 @@ def test_invalid_effective_numeric_config(setup_data, key, value):
     'key,value',
     [('empty_mass_kg', 0), ('brake_force_n', -1), ('friction_coefficient', math.nan)],
 )
+@pytest.mark.unit
 def test_invalid_force_profile_is_rejected(setup_data, key, value):
     """Invalid mass/force/divisor values must not produce a motion profile."""
 
@@ -90,6 +93,7 @@ def test_invalid_force_profile_is_rejected(setup_data, key, value):
         limits(config, 1000)
 
 
+@pytest.mark.unit
 def test_partial_motion_override_is_rejected_not_defaulted(setup_data):
     """A shallow motion replacement must be complete rather than receiving hidden defaults."""
 
@@ -101,6 +105,7 @@ def test_partial_motion_override_is_rejected_not_defaulted(setup_data):
 
 
 @pytest.mark.parametrize('literal', ['NaN', 'Infinity', '-Infinity', '1e999'])
+@pytest.mark.unit
 def test_strict_json_rejects_nonfinite_literals(tmp_path, literal):
     """Named nonfinite values and overflowing exponents must fail strict JSON loading."""
 
@@ -115,6 +120,7 @@ def test_strict_json_rejects_nonfinite_literals(tmp_path, literal):
     'change',
     [{'mode': 'INVALID'}, {'mode': 'L2', 'sigma_m': math.nan}, {'mode': 'L1', 'dropout': 1.1}],
 )
+@pytest.mark.unit
 def test_localization_configuration_rejects_invalid_values(setup_data, change):
     """Estimator timing/noise/probability bounds must be enforced at construction."""
 
@@ -126,6 +132,7 @@ def test_localization_configuration_rejects_invalid_values(setup_data, change):
 
 @pytest.mark.parametrize('mode', ['atomic', 'timed'])
 @pytest.mark.parametrize('invalid_field', ['x', 'yaw', 'measured_s', 'uncertainty_m'])
+@pytest.mark.integration
 def test_nonfinite_estimate_faults_without_truth_repair(setup_data, mode, invalid_field):
     """Corrupted estimates must fault with finite commands and no evaluator-truth correction."""
 
@@ -161,6 +168,7 @@ def test_nonfinite_estimate_faults_without_truth_repair(setup_data, mode, invali
     assert all(math.isfinite(value) for command in commands.values() for value in command)
 
 
+@pytest.mark.integration
 def test_duplicate_task_rejected_before_adapter_creation(setup_data, monkeypatch, tmp_path):
     """Duplicate task IDs must fail before acquiring simulator resources."""
 
@@ -178,6 +186,7 @@ def test_duplicate_task_rejected_before_adapter_creation(setup_data, monkeypatch
     create.assert_not_called()
 
 
+@pytest.mark.integration
 def test_startup_error_closes_adapter_and_preserves_primary(monkeypatch, tmp_path):
     """Startup failure must close the acquired adapter without hiding the original error."""
 
@@ -194,6 +203,7 @@ def test_startup_error_closes_adapter_and_preserves_primary(monkeypatch, tmp_pat
     assert any('cleanup error' in note for note in caught.value.__notes__)
 
 
+@pytest.mark.unit
 def test_logger_constructor_closes_streams_on_manifest_failure(setup_data, monkeypatch, tmp_path):
     """Manifest failure must release streams opened earlier in logger construction."""
 
@@ -219,6 +229,7 @@ def test_logger_constructor_closes_streams_on_manifest_failure(setup_data, monke
     assert opened and all(stream.closed for stream in opened)
 
 
+@pytest.mark.integration
 def test_snapshot_or_command_nan_never_reaches_adapter(setup_data):
     """A nonfinite outgoing command must not reach actuation or advance simulation."""
 
@@ -231,6 +242,7 @@ def test_snapshot_or_command_nan_never_reaches_adapter(setup_data):
     assert adapter.now == 0
 
 
+@pytest.mark.integration
 def test_planning_candidates_are_bounded_per_tick(setup_data):
     """Pending planning must yield at the configured candidate budget per robot/tick."""
 
@@ -265,6 +277,7 @@ def test_planning_candidates_are_bounded_per_tick(setup_data):
     assert 'AMR_01' in fleet.reservations.plans
 
 
+@pytest.mark.integration
 def test_suspended_search_restarts_after_reservation_set_change(setup_data):
     """A suspended search must restart when another task changes the plan version."""
 
@@ -293,12 +306,14 @@ def test_suspended_search_restarts_after_reservation_set_change(setup_data):
     assert len(started) == 2 and not fleet.reservations.plans
 
 
+@pytest.mark.unit
 def test_geometry_uses_configured_warehouse_dimensions():
     """Clearance calculations must consume configured dimensions rather than fixed walls."""
 
     assert clearance((10, 0), .4, {'size': [30, 20], 'racks': []}, []) == pytest.approx(4.6)
 
 
+@pytest.mark.unit
 def test_reports_are_exclusive_and_reject_nonfinite(tmp_path):
     """Evidence writes must reject replacement and nonfinite output data."""
 
@@ -317,6 +332,7 @@ def test_reports_are_exclusive_and_reject_nonfinite(tmp_path):
     assert not (tmp_path / 'nan.json').exists()
 
 
+@pytest.mark.unit
 def test_suite_evidence_requires_runs_successful_exit_and_case_matrix(tmp_path):
     """Empty/failed/incomplete suites must not be accepted as a passing matrix."""
 
@@ -335,6 +351,7 @@ def test_suite_evidence_requires_runs_successful_exit_and_case_matrix(tmp_path):
         require_cases([{'scenario': 'demo', 'seed': 42}], {('demo', 42), ('demo', 43)})
 
 
+@pytest.mark.integration
 def test_scene_and_junit_acceptance_do_not_use_optimized_away_assertions(tmp_path):
     """Source identity and executed-test requirements must survive Python -O."""
 
@@ -352,6 +369,7 @@ def test_scene_and_junit_acceptance_do_not_use_optimized_away_assertions(tmp_pat
     assert result.returncode != 0 and 'ValueError' in result.stderr
 
 
+@pytest.mark.unit
 def test_launcher_rejects_missing_executable_and_occupied_port(tmp_path, monkeypatch):
     """Launch preflight must fail without altering an existing port owner."""
 
@@ -373,6 +391,7 @@ def test_launcher_rejects_missing_executable_and_occupied_port(tmp_path, monkeyp
         validate_launch(tmp_path, 23000)
 
 
+@pytest.mark.unit
 def test_launcher_cleanup_uses_only_owned_group(monkeypatch):
     """Cleanup signals must target only the recorded child process group."""
 
@@ -392,6 +411,7 @@ def test_launcher_cleanup_uses_only_owned_group(monkeypatch):
     process.wait.assert_called_once()
 
 
+@pytest.mark.integration
 def test_finalization_errors_still_close_dashboard(monkeypatch, tmp_path):
     """Logging/stream failures must preserve the primary error and still close HTTP state."""
 
@@ -426,6 +446,7 @@ def test_finalization_errors_still_close_dashboard(monkeypatch, tmp_path):
     assert any('stream close failure' in note for note in caught.value.__notes__)
 
 
+@pytest.mark.unit
 def test_scene_updater_changes_code_only(monkeypatch):
     """Code-only update must save the scene without rewriting geometry/camera/model."""
 

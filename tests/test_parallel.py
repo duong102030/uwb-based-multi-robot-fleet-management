@@ -60,6 +60,7 @@ def make_fleet(mode='L0', seed=42):
     return (f, MockAdapter(w, c, s['robots']))
 
 
+@pytest.mark.unit
 def test_payload_limits_and_stopping_inverse():
     """Load must constrain motion and the inverse stopping envelope must round-trip."""
 
@@ -79,6 +80,7 @@ def test_payload_limits_and_stopping_inverse():
             limits(c, payload)
 
 
+@pytest.mark.unit
 def test_swept_check_catches_between_sample_head_on():
     """Continuous interval checking must catch a crossing absent at sample endpoints."""
 
@@ -88,6 +90,7 @@ def test_swept_check_catches_between_sample_head_on():
     assert swept_minimum(a, np.array([[-1.0, 2], [1.0, 2]])) == pytest.approx(2)
 
 
+@pytest.mark.unit
 def test_quintic_endpoints_and_monotonicity():
     """Quintic progress must reach endpoints without reversing along the segment."""
 
@@ -97,6 +100,7 @@ def test_quintic_endpoints_and_monotonicity():
     assert points == sorted(points)
 
 
+@pytest.mark.unit
 def test_acc_responds_to_gap_age_and_payload():
     """ACC must reduce the speed bound for closer or older in-corridor peers."""
 
@@ -116,6 +120,7 @@ def test_acc_responds_to_gap_age_and_payload():
 
 
 @pytest.mark.parametrize('mode,seed', [('L0', 42), ('L2', 42), ('L2', 43), ('L2', 44)])
+@pytest.mark.integration
 def test_parallel_missions_are_concurrent_and_clear(mode, seed):
     """Seeded L0/L2 missions must complete concurrently within the tracking envelope."""
 
@@ -152,6 +157,7 @@ def test_parallel_missions_are_concurrent_and_clear(mode, seed):
     assert max_error <= f.c['tracking_envelope_m']
 
 
+@pytest.mark.integration
 def test_pause_resume_and_emergency_brake_are_not_instant():
     """Phase pause must hold/resume while fault braking respects the deceleration bound."""
 
@@ -204,6 +210,7 @@ def test_pause_resume_and_emergency_brake_are_not_instant():
             assert after > 0
 
 
+@pytest.mark.integration
 def test_live_task_validation_and_queue():
     """Live task validation must reject duplicates and unsupported identifiers/payloads."""
 
@@ -222,6 +229,7 @@ def test_live_task_validation_and_queue():
             f.submit(bad)
 
 
+@pytest.mark.integration
 def test_missing_telemetry_faults_and_latches():
     """Telemetry loss must latch a fleet fault that operating Resume cannot clear."""
 
@@ -239,6 +247,7 @@ def test_missing_telemetry_faults_and_latches():
     assert f.fault_reason == 'HEARTBEAT_TIMEOUT'
 
 
+@pytest.mark.integration
 def test_dashboard_queue_applied_only_on_simulation_thread():
     """A 202 receipt must precede mutation; drain applies and cross-origin POST is rejected."""
 
@@ -282,6 +291,7 @@ def test_dashboard_queue_applied_only_on_simulation_thread():
         d.close()
 
 
+@pytest.mark.integration
 def test_dashboard_jobs_can_be_added_after_initial_jobs_finish():
     """Finishing initial work must not prevent a later round-trip task from completing."""
 
@@ -319,6 +329,7 @@ def test_dashboard_jobs_can_be_added_after_initial_jobs_finish():
     assert len(f.completed) == 4
 
 
+@pytest.mark.integration
 def test_localization_loss_and_excess_uncertainty_latch_fault():
     """Dropout and excessive uncertainty must trigger the configured fault policy."""
 
@@ -339,6 +350,7 @@ def test_localization_loss_and_excess_uncertainty_latch_fault():
         assert f.fault_reason in ('LOCALIZATION_STALE', 'LOCALIZATION_UNCERTAIN')
 
 
+@pytest.mark.integration
 def test_following_stationary_leader_at_two_mps_keeps_braking_margin():
     """Discrete braking commands must preserve the fixed clearance margin to a stopped leader."""
 

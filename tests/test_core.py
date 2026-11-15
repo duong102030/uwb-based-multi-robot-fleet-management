@@ -30,6 +30,7 @@ def world():
     return json.loads((ROOT / 'config/warehouse.json').read_text())
 
 
+@pytest.mark.unit
 def test_shortest_path_and_unreachable(world):
     """A* must resolve station aliases and fail when blocked nodes disconnect the route."""
 
@@ -40,6 +41,7 @@ def test_shortest_path_and_unreachable(world):
         astar(g, 'MW', 'ME', {'MC', 'NW', 'SW'})
 
 
+@pytest.mark.unit
 def test_atomic_headon_and_stale_release():
     """An opposing edge request or stale/uncleared release must not steal ownership."""
 
@@ -55,6 +57,7 @@ def test_atomic_headon_and_stale_release():
     assert t.valid('B', b)
 
 
+@pytest.mark.unit
 def test_timeout_keeps_lock():
     """Heartbeat timeout must retain BLOCKED resources and prevent another grant."""
 
@@ -70,6 +73,7 @@ def test_timeout_keeps_lock():
     assert not m.release('A', token, True)
 
 
+@pytest.mark.unit
 def test_fifo_no_starvation():
     """Repeated intersecting requests must receive ownership in original FIFO order."""
 
@@ -89,6 +93,7 @@ def test_fifo_no_starvation():
     assert order == [str(i) for i in range(20)]
 
 
+@pytest.mark.unit
 def test_deadlock_detection_and_atomic_prevention():
     """Cycle diagnostics must detect a synthetic cycle while bundles prevent hold-and-wait."""
 
@@ -113,6 +118,7 @@ def test_deadlock_detection_and_atomic_prevention():
         (0.4, 0.3, 0.2),
     ],
 )
+@pytest.mark.unit
 def test_mecanum_roundtrip(velocity):
     """Forward/inverse wheel transforms must preserve all tested body velocity directions."""
 
@@ -120,6 +126,7 @@ def test_mecanum_roundtrip(velocity):
     assert m.body(m.wheels(*velocity)) == pytest.approx(velocity)
 
 
+@pytest.mark.unit
 def test_multilateration_exact_and_dropout(world):
     """Noiseless ranges must recover XY; complete dropout must keep localization invalid."""
 
@@ -137,6 +144,7 @@ def test_multilateration_exact_and_dropout(world):
     assert not u.update((9, 9, 0), 0).valid
 
 
+@pytest.mark.unit
 def test_transport_delay_loss_duplicates():
     """Delayed duplicate packets must retain sequence; complete loss delivers nothing."""
 
@@ -151,6 +159,7 @@ def test_transport_delay_loss_duplicates():
     assert not t.receive(1)
 
 
+@pytest.mark.unit
 def test_parking_outside_conflict_zones_and_paths_clear(world):
     """Configured homes/routes must remain outside inflated zones, walls and racks."""
 
@@ -173,6 +182,7 @@ def test_parking_outside_conflict_zones_and_paths_clear(world):
             assert all((circle_rect_clearance(x, y, 0.4, r) > 0 for r in world['racks']))
 
 
+@pytest.mark.unit
 def test_safety_stale_and_braking(world):
     """Atomic safety must distinguish stale pose, insufficient gap and invalid grant."""
 
@@ -185,6 +195,7 @@ def test_safety_stale_and_braking(world):
     assert s.check(p, 0, (0.65, 0, 0), 99, True) is None
 
 
+@pytest.mark.unit
 def test_announced_exit_blocked_does_not_grant():
     """An announced closed exit must prevent acquisition until it is reopened."""
 
@@ -198,6 +209,7 @@ def test_announced_exit_blocked_does_not_grant():
     assert 'A' in m.active
 
 
+@pytest.mark.unit
 def test_delayed_grant_cannot_start_another_task(world):
     """A previous task grant must not start the current ungranted task."""
 
@@ -208,6 +220,7 @@ def test_delayed_grant_cannot_start_another_task(world):
     assert a.token is None and a.status.state == 'REQUESTING'
 
 
+@pytest.mark.integration
 def test_late_wait_cannot_reactivate_completed_agent(world):
 
     """A late WAIT for completed work must not change an idle agent back to waiting."""

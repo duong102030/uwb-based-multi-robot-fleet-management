@@ -1,0 +1,189 @@
+{
+  "recorded_date": "2026-11-15",
+  "date_timezone": "Asia/Bangkok",
+  "python_coverage_tool": "coverage==7.10.7",
+  "pytest": {
+    "unit_passed": 82,
+    "integration_passed": 52
+  },
+  "combined_python_coverage": {
+    "scope": "unit + integration + 16 system-mock scenarios, seed 42",
+    "totals": {
+      "covered_lines": 1977,
+      "num_statements": 2648,
+      "percent_covered": 73.01408450704226,
+      "percent_covered_display": "73.01",
+      "missing_lines": 671,
+      "excluded_lines": 0,
+      "num_branches": 902,
+      "num_partial_branches": 125,
+      "covered_branches": 615,
+      "missing_branches": 287
+    },
+    "line_percent": 74.66012084592145,
+    "branch_percent": 68.18181818181819,
+    "evidence_directory": "results/20261114T183526886015Z_tests_all"
+  },
+  "mock_cases": [
+    {
+      "scenario": "tc01_single",
+      "seed": 42,
+      "accepted": true
+    },
+    {
+      "scenario": "tc02_x1",
+      "seed": 42,
+      "accepted": true
+    },
+    {
+      "scenario": "tc03_fifo",
+      "seed": 42,
+      "accepted": true
+    },
+    {
+      "scenario": "tc04_head_on",
+      "seed": 42,
+      "accepted": true
+    },
+    {
+      "scenario": "tc05_obstacle",
+      "seed": 42,
+      "accepted": true
+    },
+    {
+      "scenario": "tc06_uwb_l1",
+      "seed": 42,
+      "accepted": true
+    },
+    {
+      "scenario": "tc06_uwb_l2",
+      "seed": 42,
+      "accepted": true
+    },
+    {
+      "scenario": "tc06_uwb_l3",
+      "seed": 42,
+      "accepted": true
+    },
+    {
+      "scenario": "tc06_uwb_bad",
+      "seed": 42,
+      "accepted": true
+    },
+    {
+      "scenario": "tc07_transport",
+      "seed": 42,
+      "accepted": true
+    },
+    {
+      "scenario": "tc08_heartbeat",
+      "seed": 42,
+      "accepted": true
+    },
+    {
+      "scenario": "tc10_exit_blocked",
+      "seed": 42,
+      "accepted": true
+    },
+    {
+      "scenario": "tc12_aging",
+      "seed": 42,
+      "accepted": true
+    },
+    {
+      "scenario": "fleet10",
+      "seed": 42,
+      "accepted": true
+    },
+    {
+      "scenario": "demo",
+      "seed": 42,
+      "accepted": true
+    },
+    {
+      "scenario": "demo_legacy",
+      "seed": 42,
+      "accepted": true
+    }
+  ],
+  "coppelia_cases": [
+    {
+      "scenario": "demo",
+      "seed": 42,
+      "accepted": true
+    },
+    {
+      "scenario": "tc01_single",
+      "seed": 42,
+      "accepted": true
+    },
+    {
+      "scenario": "tc04_head_on",
+      "seed": 42,
+      "accepted": true
+    },
+    {
+      "scenario": "tc08_heartbeat",
+      "seed": 42,
+      "accepted": true
+    }
+  ],
+  "coppelia_evidence_directory": "results/20261114T183151036688Z_tests_system-coppelia",
+  "scene": {
+    "accepted": true,
+    "bridge_source_matches": true,
+    "reconfigure_robot_counts": [
+      3,
+      10,
+      3
+    ],
+    "idle_without_controller": true,
+    "watchdog_stops_stale_command": true,
+    "watchdog_travel_m": 0.16250000000000142,
+    "config_timeout_s": 0.3,
+    "software": {
+      "backend": "coppelia",
+      "scene_sha256": "42834b10610b44750a7cbbddfded9e10e074d8aa0f893939c2d03b6ddbe1f39b",
+      "version": 41000,
+      "revision": 0,
+      "physics_engine": 0,
+      "dynamics_engine_index_version": [
+        0,
+        0
+      ],
+      "local_safety_sensor_model": "proximity+ideal_geometry",
+      "motion": "kinematic",
+      "dt_s": 0.05
+    }
+  },
+  "scene_evidence_directory": "results/20261114T183347638714Z_tests_scene",
+  "interactive": {
+    "mock": {
+      "accepted": true,
+      "http_tasks_applied": true,
+      "pause_resume_verified": true,
+      "tasks_completed": 3,
+      "evidence_directory": "results/20261114T183424553783Z_tests_interactive-mock"
+    },
+    "coppelia": {
+      "accepted": true,
+      "http_tasks_applied": true,
+      "pause_resume_verified": true,
+      "tasks_completed": 3,
+      "evidence_directory": "results/20261114T183530985043Z_tests_interactive-coppelia"
+    }
+  },
+  "frontend": {
+    "checks": 12,
+    "layout_verified": false,
+    "runtime": "Node.js v22.21.1, temporary runtime under /tmp",
+    "evidence_directory": "results/20261114T183808516588Z_tests_frontend"
+  },
+  "limitations": [
+    "No code coverage for JavaScript, Lua, Bash or scene binaries.",
+    "No browser layout/click/keyboard validation.",
+    "CoppeliaSim coverage is separate from the combined mock baseline.",
+    "No mandatory coverage percentage threshold; no claim of 100% coverage.",
+    "Timestamped evidence directories are local generated outputs; this compact report preserves the recorded summary."
+  ]
+}

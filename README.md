@@ -282,6 +282,8 @@ Lua watchdog kiểm tra tuổi lệnh theo simulation time. Khi mất controller
 
 ### 6.1. Các lệnh kiểm thử
 
+Phân loại unit/integration, lệnh chạy system test và xuất Python coverage: [docs/TEST_COMMANDS.md](docs/TEST_COMMANDS.md). Công cụ `tools/run_tests.py` lưu riêng bằng chứng từng cấp và hỗ trợ tổng hợp coverage; các lệnh trực tiếp dưới đây không tự đo coverage.
+
 Kiểm thử tự động bằng pytest:
 
 ```bash

@@ -46,6 +46,7 @@ def request(dashboard, path, body=None, content_type='application/json'):
     'path,mime',
     [('/', 'text/html'), ('/styles.css', 'text/css'), ('/app.js', 'text/javascript')],
 )
+@pytest.mark.integration
 def test_explicit_assets_have_correct_mime(dashboard, path, mime):
     """Only the three named dashboard assets may return their declared MIME types."""
 
@@ -61,6 +62,7 @@ def test_explicit_assets_have_correct_mime(dashboard, path, mime):
     'path',
     ['/../README.md', '/AGENTS.md', '/app.js/../../README.md', '/missing.css'],
 )
+@pytest.mark.integration
 def test_assets_do_not_expose_arbitrary_files(dashboard, path):
     """Unknown and traversal-like paths must never expose repository files."""
 
@@ -71,6 +73,7 @@ def test_assets_do_not_expose_arbitrary_files(dashboard, path):
     'body',
     [b'{"payload_kg":NaN}', b'{"payload_kg":1e999}', b'[]', b'{', b'{}' * 5000],
 )
+@pytest.mark.integration
 def test_invalid_or_oversized_json_is_rejected_before_queue(dashboard, body):
     """Malformed/nonfinite/oversized JSON must have no queue or receipt side effects."""
 
@@ -78,6 +81,7 @@ def test_invalid_or_oversized_json_is_rejected_before_queue(dashboard, body):
     assert dashboard.commands.empty() and not dashboard.receipts
 
 
+@pytest.mark.integration
 def test_content_type_and_pause_boolean_are_authoritative(dashboard):
     """The backend must enforce JSON content type and a real boolean pause flag."""
 
@@ -86,6 +90,7 @@ def test_content_type_and_pause_boolean_are_authoritative(dashboard):
     assert dashboard.commands.empty()
 
 
+@pytest.mark.integration
 def test_queue_boundary_returns_429_and_preserves_queued_receipts(dashboard):
     """Capacity rejection must retain every pending command and its receipt."""
 
@@ -98,6 +103,7 @@ def test_queue_boundary_returns_429_and_preserves_queued_receipts(dashboard):
     assert dashboard.commands.qsize() == COMMAND_QUEUE_CAPACITY
 
 
+@pytest.mark.integration
 def test_terminal_receipt_evicted_but_pending_receipts_retained(dashboard):
     """Receipt eviction may remove completed entries but must retain queued work."""
 
@@ -111,6 +117,7 @@ def test_terminal_receipt_evicted_but_pending_receipts_retained(dashboard):
     assert 'terminal' not in dashboard.receipts and '0' in dashboard.receipts
 
 
+@pytest.mark.integration
 def test_invalid_task_is_queued_then_rejected_on_simulation_thread(dashboard):
     """HTTP enqueue acknowledgment must remain distinct from backend task validation."""
 

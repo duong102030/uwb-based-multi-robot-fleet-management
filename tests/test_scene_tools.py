@@ -11,6 +11,7 @@ from tools import build_scene, capture_scene, simulator_client
 
 
 @pytest.mark.parametrize('stage', ['configuration', 'body'])
+@pytest.mark.unit
 def test_scene_client_closes_after_failure(monkeypatch, stage):
     """Both socket setup and RPC-body failures must release the owned client."""
 
@@ -29,6 +30,7 @@ def test_scene_client_closes_after_failure(monkeypatch, stage):
     client.context.term.assert_called_once()
 
 
+@pytest.mark.unit
 def test_scene_client_cleanup_preserves_primary_error(monkeypatch):
     """A socket-close failure must not hide the original RPC failure or skip term."""
 
@@ -45,6 +47,7 @@ def test_scene_client_cleanup_preserves_primary_error(monkeypatch):
 
 
 @pytest.mark.parametrize('tool,entrypoint', [(build_scene, 'build'), (capture_scene, 'capture')])
+@pytest.mark.unit
 def test_scene_tools_reject_running_simulation_before_scene_mutation(monkeypatch, tool, entrypoint):
     """A running simulator must never be closed, replaced or saved by these tools."""
 
@@ -68,6 +71,7 @@ def test_scene_tools_reject_running_simulation_before_scene_mutation(monkeypatch
     client.require.return_value.saveScene.assert_not_called()
 
 
+@pytest.mark.unit
 def test_capture_png_preserves_rgb_and_inverts_sensor_rows(monkeypatch, tmp_path):
     """A 1×2 sensor image must become top-down PNG rows with valid chunk CRCs."""
 
