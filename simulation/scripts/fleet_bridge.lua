@@ -146,11 +146,22 @@ function apply(next_commands, status, zones, estimates)
     end
 end
 
--- obstacle(spec): place the existing test obstacle, or hide it when spec is empty.
+-- Place a vertical cylinder with the scenario's XY radius (meters).
+-- Rescale the existing shape so native sensor/collision collections retain its handle.
 function obstacle(spec)
     local handle = sim.getObject('/Warehouse/Obstacle')
     if spec.x then
-        sim.setObjectPosition(handle, sim.handle_world, {spec.x, spec.y, 0.4})
+        local radius_m = spec.radius_m
+        if type(radius_m) ~= 'number' or not (radius_m > 0 and radius_m < math.huge) then
+            error('Obstacle radius_m must be positive and finite')
+        end
+        local _, shape_type, dimensions = sim.getShapeGeomInfo(handle)
+        if shape_type ~= sim.primitiveshape_cylinder then
+            error('Saved Warehouse/Obstacle must be a vertical cylinder')
+        end
+        local radial_scale = 2 * radius_m / dimensions[1]
+        sim.scaleObject(handle, radial_scale, radial_scale, 1, 0)
+        sim.setObjectPosition(handle, sim.handle_world, {spec.x, spec.y, dimensions[3] / 2})
         sim.setObjectSpecialProperty(handle, sim.objectspecialproperty_collidable + sim.objectspecialproperty_measurable + sim.objectspecialproperty_detectable_all)
     else
         sim.setObjectPosition(handle, sim.handle_world, {0, 0, -5})

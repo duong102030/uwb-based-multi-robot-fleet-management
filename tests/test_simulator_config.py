@@ -16,7 +16,7 @@ def installation(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.delenv("COPPELIASIM_ROOT", raising=False)
     simulator_root = tmp_path / "Simulator directory"
     simulator_root.mkdir()
-    executable = simulator_root / "coppeliaSim.sh"
+    executable = simulator_root / with_sim.SIMULATOR_EXECUTABLE
     executable.write_text("#!/bin/sh\nexit 0\n")
     executable.chmod(0o755)
     return simulator_root
@@ -43,9 +43,23 @@ def test_first_run_retries_and_saves_then_reuses(
     mock_terminal_input(monkeypatch, f"\n/missing/simulator\n{installation}\n")
     assert with_sim.resolve_simulator_directory(config_path=config_path) == installation
     assert json.loads(config_path.read_text()) == {"simulator_root": str(installation)}
-    assert "Enter the CoppeliaSim directory path:" in capsys.readouterr().err
+    assert with_sim.SIMULATOR_EXECUTABLE in capsys.readouterr().err
     monkeypatch.setattr(with_sim.sys, "stdin", io.StringIO())
     assert with_sim.resolve_simulator_directory(config_path=config_path) == installation
+
+
+@pytest.mark.integration
+def test_interactive_launch_accepts_executable_then_enter(installation, tmp_path, monkeypatch, capsys):
+    """A shell-detected terminal accepts a quoted executable and offers it on the next launch."""
+    config_path = tmp_path / "local/config.json"
+    executable = installation / with_sim.SIMULATOR_EXECUTABLE
+    for entry in (f'"{executable}"\n', "\n"):
+        monkeypatch.setattr(with_sim.sys, "stdin", io.StringIO(entry))
+        assert with_sim.resolve_simulator_directory(
+            config_path=config_path, prompt_on_launch=True
+        ) == installation
+    assert f"Enter = {installation}" in capsys.readouterr().err
+    assert json.loads(config_path.read_text())["simulator_root"] == str(installation)
 
 
 @pytest.mark.integration
@@ -99,7 +113,11 @@ def test_cancelled_prompt_and_nonexecutable(installation, tmp_path, monkeypatch)
     mock_terminal_input(monkeypatch, "")
     with pytest.raises(ValueError, match="cancelled"):
         with_sim.resolve_simulator_directory(config_path=tmp_path / "config.json")
-    (installation / "coppeliaSim.sh").chmod(0o644)
+    executable = installation / with_sim.SIMULATOR_EXECUTABLE
+    if with_sim.os.name == "nt":
+        executable.rename(installation / "wrong-name.exe")
+    else:
+        executable.chmod(0o644)
     with pytest.raises(FileNotFoundError):
         with_sim.validate_simulator_directory(str(installation))
 

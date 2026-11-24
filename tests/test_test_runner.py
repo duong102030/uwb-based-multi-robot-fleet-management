@@ -87,13 +87,14 @@ def test_collect_only_is_rejected_by_real_runner(tmp_path):
     output_path = tmp_path / "collection_only"
     environment = os.environ.copy()
     environment["PYTEST_ADDOPTS"] = "--collect-only"
+    environment["PYTHONIOENCODING"] = "utf-8"
     result = subprocess.run(
         [
             sys.executable, str(run_tests.ROOT / "tools/run_tests.py"),
             "--level", "unit", "--output", str(output_path),
         ],
         cwd=run_tests.ROOT, env=environment,
-        capture_output=True, text=True, timeout=120,
+        capture_output=True, encoding="utf-8", timeout=120,
     )
     assert result.returncode == 1, result.stdout + result.stderr
     summary = json.loads((output_path / "summary.json").read_text())
@@ -169,15 +170,17 @@ def test_scenario_child_produces_application_coverage(tmp_path):
             "--level", "system-mock", "--scenarios", "tc01_single",
             "--output", str(output_path),
         ],
-        cwd=run_tests.ROOT, capture_output=True, text=True, timeout=120,
+        cwd=run_tests.ROOT, capture_output=True, encoding="utf-8", timeout=120,
+        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
     )
     assert result.returncode == 0, result.stdout + result.stderr
     stage_path = output_path / "system-mock"
     coverage_data = json.loads((stage_path / "coverage.json").read_text())
     assert coverage_data["meta"]["branch_coverage"] is True
+    covered_files = {name.replace("\\", "/"): data for name, data in coverage_data["files"].items()}
     for filename in ("main.py", "adapters/mock_adapter.py"):
-        assert coverage_data["files"][filename]["summary"]["covered_lines"] > 0
-    assert coverage_data["files"]["adapters/coppeliasim_adapter.py"]["missing_lines"]
-    assert not any(name.startswith("tests/") for name in coverage_data["files"])
+        assert covered_files[filename]["summary"]["covered_lines"] > 0
+    assert covered_files["adapters/coppeliasim_adapter.py"]["missing_lines"]
+    assert not any(name.startswith("tests/") for name in covered_files)
     assert (stage_path / "html/index.html").is_file()
     assert json.loads((output_path / "summary.json").read_text())["accepted"] is True

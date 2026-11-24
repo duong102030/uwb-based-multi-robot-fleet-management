@@ -13,6 +13,7 @@ from numpy import array, cross, linalg, column_stack
 
 from config.validation import load_json, validate_scene_configuration
 from tools.simulator_client import open_simulator_client
+from tools.simulator_paths import simulator_path
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -264,15 +265,19 @@ def build(port: int = 23000) -> None:
             dummy(f'Estimate_{i}', uwb, [x, y, 0.05], 0.12)
 
             if i == 1:
-                sim.saveModel(body, str(ROOT / 'simulation/models/amr.ttm'))
+                sim.saveModel(body, simulator_path(ROOT / 'simulation/models/amr.ttm'))
 
             if i > 3:
                 sim.setModelProperty(body, sim.modelproperty_not_visible)
 
-        shape('Obstacle', [0.7, 0.7, 0.8], [0, 0, -5], [0.93, 0.2, 0.17], root)
+        # Park below the floor until FleetBridge sets the scenario radius in meters.
+        shape(
+            'Obstacle', [0.7, 0.7, 0.8], [0, 0, -5], [0.93, 0.2, 0.17],
+            root, kind=sim.primitiveshape_cylinder,
+        )
         script = sim.createScript(
             sim.scripttype_customizationscript,
-            (ROOT / 'simulation/scripts/fleet_bridge.lua').read_text(),
+            (ROOT / 'simulation/scripts/fleet_bridge.lua').read_text(encoding="utf-8"),
             0,
             'lua',
         )
@@ -309,7 +314,7 @@ def build(port: int = 23000) -> None:
 
         sim.setFloatParam(sim.floatparam_simulation_time_step, robot_config['dt_s'])
         sim.writeCustomStringData(root, 'warehouse_config', json.dumps(world))
-        sim.saveScene(str(ROOT / 'simulation/warehouse.ttt'))
+        sim.saveScene(simulator_path(ROOT / 'simulation/warehouse.ttt'))
         print('Built simulation/warehouse.ttt and simulation/models/amr.ttm')
 
 if __name__ == '__main__':

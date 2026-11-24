@@ -10,6 +10,7 @@ sys.path.insert(0, str(ROOT))
 
 from adapters.coppeliasim_adapter import CoppeliaSimAdapter
 from config.validation import load_json, validate_scene_configuration
+from tools.simulator_paths import simulator_path
 
 SCRIPT_READY_TIMEOUT_S = 5.
 
@@ -26,7 +27,7 @@ def update_scene(port: int) -> None:
     adapter = CoppeliaSimAdapter(world, config, 3, port)
 
     try:
-        source = (ROOT / "simulation/scripts/fleet_bridge.lua").read_text()
+        source = (ROOT / "simulation/scripts/fleet_bridge.lua").read_text(encoding="utf-8")
         adapter.sim.setStringProperty(adapter.bridge, "code", source)
         adapter.sim.initScript(adapter.bridge)
         deadline = time.monotonic() + SCRIPT_READY_TIMEOUT_S
@@ -40,7 +41,7 @@ def update_scene(port: int) -> None:
         if adapter.sim.getStringProperty(adapter.bridge, "code") != source:
             raise RuntimeError("Bridge source differs from requested code")
 
-        adapter.sim.saveScene(str(ROOT / "simulation/warehouse.ttt"))
+        adapter.sim.saveScene(simulator_path(ROOT / "simulation/warehouse.ttt"))
         print("Saved scene bridge updated; geometry and model preserved")
     finally:
         adapter.stop()

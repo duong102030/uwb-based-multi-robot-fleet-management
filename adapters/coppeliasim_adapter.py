@@ -11,6 +11,7 @@ import zmq
 
 from adapters.geometry import directional_clearance
 from localization.validation import validate_commands, validate_snapshot
+from tools.simulator_paths import simulator_path
 
 ROOT = Path(__file__).resolve().parents[1]
 RPC_TIMEOUT_MS = 30000
@@ -75,7 +76,7 @@ class CoppeliaSimAdapter:
                 raise RuntimeError('Stop simulation before starting Fleet Manager')
 
             # The saved scene is authoritative; unsaved GUI edits are replaced by this load.
-            self.sim.loadScene(str(Path(scene or ROOT / 'simulation/warehouse.ttt').resolve()))
+            self.sim.loadScene(simulator_path(Path(scene or ROOT / 'simulation/warehouse.ttt')))
             scene_world = json.loads(
                 self.sim.readCustomStringData(self.sim.getObject('/Warehouse'), 'warehouse_config'),
             )

@@ -93,6 +93,7 @@ def test_capture_png_preserves_rgb_and_inverts_sensor_rows(monkeypatch, tmp_path
     monkeypatch.setattr(capture_scene, 'ROOT', tmp_path)
     monkeypatch.setattr(capture_scene.time, 'sleep', lambda _seconds: None)
     (tmp_path / 'docs').mkdir()
+    (tmp_path / 'simulation').mkdir()
     capture_scene.capture(23020)
     data = (tmp_path / 'docs/warehouse_overview.png').read_bytes()
     assert data[:8] == b'\x89PNG\r\n\x1a\n'

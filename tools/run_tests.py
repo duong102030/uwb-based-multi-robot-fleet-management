@@ -125,7 +125,7 @@ def create_coverage_reports(
     for arguments in report_commands:
         result = subprocess.run(
             coverage_command + arguments, cwd=ROOT, env=environment,
-            capture_output=True, text=True,
+            capture_output=True, encoding="utf-8",
         )
         print(result.stdout, end="")
         print(result.stderr, end="", file=sys.stderr)
@@ -163,6 +163,7 @@ def run_test_stage(
     """
     output_path.mkdir(parents=True, exist_ok=False)
     environment = os.environ.copy()
+    environment["PYTHONIOENCODING"] = "utf-8"
     environment["COVERAGE_FILE"] = str(output_path / ".coverage")
     environment["COVERAGE_RCFILE"] = str(COVERAGE_CONFIG)
     command = build_test_command(
@@ -173,7 +174,7 @@ def run_test_stage(
     try:
         if level == "frontend":
             result = subprocess.run(
-                command, cwd=ROOT, env=environment, capture_output=True, text=True
+                command, cwd=ROOT, env=environment, capture_output=True, encoding="utf-8"
             )
             (output_path / "frontend.txt").write_text(
                 result.stdout + result.stderr, encoding="utf-8"
@@ -260,6 +261,7 @@ def main() -> int:
     combined_report_exit_code = 0
     if args.level == "all":
         environment = os.environ.copy()
+        environment["PYTHONIOENCODING"] = "utf-8"
         environment["COVERAGE_FILE"] = str(output_path / ".coverage")
         environment["COVERAGE_RCFILE"] = str(COVERAGE_CONFIG)
         combined_report_exit_code = create_coverage_reports(

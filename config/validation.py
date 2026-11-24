@@ -73,7 +73,7 @@ def load_json(path: Path) -> dict:
     """Load a strict JSON object; reject nonfinite literals and non-object roots."""
 
     data = json.loads(
-        path.read_text(),
+        path.read_text(encoding="utf-8"),
         parse_constant=reject_json_constant,
         parse_float=parse_finite_float,
     )

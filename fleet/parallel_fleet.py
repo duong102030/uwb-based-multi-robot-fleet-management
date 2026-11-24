@@ -217,6 +217,7 @@ class ParallelFleet(FleetManager):
                 if (
                     agent.task
                     and message.payload['task_id'] == agent.task['id']
+                    and agent.token is not None
                     and message.payload['token'] == agent.token
                 ):
                     self.ready.add(message.robot_id)
@@ -419,7 +420,7 @@ class ParallelFleet(FleetManager):
         for robot_id, agent in self.agents.items():
             plan = self.reservations.plans.get(robot_id)
 
-            if not plan or not agent.task:
+            if not plan or not agent.task or agent.token is None:
                 continue
 
             if now - self.last_grant.get(robot_id, -1) > 0.2:
@@ -524,6 +525,8 @@ class ParallelFleet(FleetManager):
                 self.finish(agent)
                 agent.status.safety_stop = None
                 agent.planned_task = None
+                # A robot without a plan occupies its home in TimedReservations.
+                del self.reservations.plans[robot_id]
                 self.ready.discard(robot_id)
                 self.cruise.pop(robot_id, None)
 

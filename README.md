@@ -23,11 +23,11 @@ Môi trường kho có kích thước 18 × 12 m, gồm 4 cụm kệ, 5 trạm, 
 
 | Thành phần | Phiên bản hoặc yêu cầu |
 | --- | --- |
-| Hệ điều hành mục tiêu | Ubuntu 24.04 |
-| Python | 3.12, có module `venv` và `pip` trong môi trường ảo |
-| Simulator | CoppeliaSim Edu 4.10.0 rev0 cho Ubuntu 24.04, đã giải nén |
+| Hệ điều hành | Windows 11 hoặc Ubuntu 24.04 |
+| Python | CPython 3.12 hoặc 3.13 với `venv` và `pip`. Trên Ubuntu 24.04 cần gói `python3-venv` |
+| Simulator | CoppeliaSim Edu 4.10.0 rev0 dành cho hệ điều hành đang chạy controller |
 | Giao diện đồ họa | Môi trường desktop để chạy GUI CoppeliaSim |
-| Shell | Bash |
+| Shell cho các file `.sh` | Bash trên Linux, Git Bash trên Windows |
 | Dependency runtime | Khai báo và pin phiên bản trong [requirements.txt](requirements.txt) |
 | Dependency kiểm thử | Khai báo trong [requirements-dev.txt](requirements-dev.txt) |
 
@@ -42,7 +42,36 @@ cd /uwb-based-multi-robot-fleet-management
 ./setup.sh
 ```
 
-Script tạo `.venv` và cài các dependency từ `requirements-dev.txt`, bao gồm dependency runtime. Launcher sử dụng `.venv/bin/python`, bổ sung `.venv/bin` vào `PATH` và chọn sandbox Lua cho CoppeliaSim.
+Script dùng `python3` trên Linux và `python` trên Git Bash để tạo `.venv`, sau đó cài `requirements-dev.txt`. Có thể đặt `PYTHON` thành đường dẫn interpreter khi tạo venv mới. Các lệnh Python bên dưới dùng `.venv/bin/python` trên Linux. Trong Git Bash trên Windows dùng `.venv/Scripts/python.exe`. Mỗi hệ điều hành cần checkout và venv riêng.
+
+**Windows 11 với Git Bash.** Tại thư mục repo, các lệnh sau mở warehouse trong GUI ở trạng thái Stopped. Khi dùng đường dẫn cài khác, sửa giá trị `COPPELIASIM_ROOT`.
+
+```bash
+./setup.sh
+export COPPELIASIM_ROOT='C:/Program Files/CoppeliaRobotics/CoppeliaSimEdu'
+./open_project.sh
+```
+
+Giữ GUI mở, dùng terminal thứ hai để chạy controller:
+
+```bash
+.venv/Scripts/python.exe main.py --backend coppelia --scenario demo --realtime --dashboard 8080
+```
+
+Để chạy bằng **một terminal**, đóng phiên simulator riêng rồi chạy `./run_demo.sh demo`. Dashboard ưu tiên cổng 8080. Nếu cổng này đang bận hoặc bị hệ điều hành chặn, launcher dùng cổng trống và in URL thực tế ở dòng `Dashboard:`. Để chọn cổng cố định, chạy `./run_demo.sh demo 18080`, rồi mở `http://127.0.0.1:18080`.
+
+**Windows PowerShell.** Có thể dùng trực tiếp entry point Python từ thư mục repo:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+$env:COPPELIASIM_ROOT = 'C:\Program Files\CoppeliaRobotics\CoppeliaSimEdu'
+.\.venv\Scripts\python.exe tools/with_sim.py --open-project
+```
+
+**Ubuntu 24.04.** Sau `./setup.sh`, đặt `COPPELIASIM_ROOT` thành thư mục chứa bản Linux của simulator, rồi chạy `./open_project.sh` hoặc `./run_demo.sh demo`. Nếu tạo venv báo thiếu `ensurepip`, cài gói `python3-venv` của Ubuntu trước khi tạo lại môi trường.
+
+Trên Windows, với thư mục dự án chứa dấu, launcher và các công cụ scene dùng junction trong `%TEMP%/uwb-coppeliasim-paths`. Junction trỏ đến thư mục thật nên thao tác Save trong GUI lưu vào asset của checkout. Thư mục TEMP dành cho CoppeliaSim 4.10 cần có đường dẫn ASCII và hỗ trợ junction.
 
 ### 2.2. Cấu hình đường dẫn CoppeliaSim lần đầu
 
@@ -50,15 +79,15 @@ Script tạo `.venv` và cài các dependency từ `requirements-dev.txt`, bao g
 ./run_demo.sh
 ```
 
-Khi chưa có cấu hình hoặc giá trị ghi đè, launcher hiển thị lời nhắc:
+Mỗi lần chạy `open_project.sh` hoặc `run_demo.sh` trong terminal tương tác, launcher hỏi đường dẫn. Ví dụ trên Windows khi đã có cấu hình:
 
 ```text
-Enter the CoppeliaSim directory path:
+Enter CoppeliaSim installation folder or coppeliaSim.exe path [Enter = C:\Program Files\CoppeliaRobotics\CoppeliaSimEdu]:
 ```
 
-Giá trị đầu vào phải là **đường dẫn thư mục cài đặt**, chứa file `coppeliaSim.sh` có quyền thực thi. Cú pháp `~` và đường dẫn có khoảng trắng được hỗ trợ. Không bọc đường dẫn bằng dấu nháy tại lời nhắc tương tác.
+Nhấn **Enter** để dùng đường dẫn gợi ý, hoặc dán thư mục cài đặt hay đường dẫn đầy đủ đến file chạy. Windows nhận `C:\Program Files\CoppeliaRobotics\CoppeliaSimEdu\coppeliaSim.exe`, kể cả dấu nháy khi dùng **Copy as path**. Linux nhận đường dẫn đến `coppeliaSim.sh`. Lần đầu chưa có gợi ý thì cần nhập đường dẫn.
 
-Launcher kiểm tra đường dẫn trước khi lưu. Đầu vào không hợp lệ được yêu cầu nhập lại. Cấu hình hợp lệ được lưu tại `.local/coppeliasim.json` và dùng chung cho `run_demo.sh`, `open_project.sh` và `tools/with_sim.py`. Các lần chạy sau không yêu cầu nhập lại nếu cấu hình vẫn hợp lệ.
+Launcher kiểm tra đường dẫn trước khi lưu thư mục cài đặt vào `.local/coppeliasim.json`. Khi nhập sai, terminal hỏi lại. Tham số `--sim-dir` chọn trực tiếp một thư mục. Khi chạy tự động, launcher dùng thứ tự CLI, `COPPELIASIM_ROOT`, rồi cấu hình đã lưu.
 
 Thư mục `.local/` được Git bỏ qua. Mỗi bản clone lưu cấu hình riêng, không sử dụng đường dẫn cá nhân của thành viên khác.
 
@@ -115,7 +144,7 @@ Với CI hoặc stdin không tương tác, cần cung cấp cấu hình đã lư
 ./run_demo.sh
 ```
 
-Launcher khởi chạy CoppeliaSim và Fleet Manager. Controller nạp scene, bắt đầu mô phỏng và điều khiển từng bước. Dashboard được cung cấp tại [http://127.0.0.1:8080](http://127.0.0.1:8080).
+Launcher khởi chạy CoppeliaSim và Fleet Manager. Controller nạp scene, bắt đầu mô phỏng và điều khiển từng bước. Mở URL được in ở dòng `Dashboard:` trong terminal.
 
 Scenario `demo` sử dụng timed coordination và định vị L2 có trễ. Ba robot nhận nhiệm vụ với tải lần lượt 1000, 600 và 0 kg, thực hiện các điểm dừng và trở về vị trí đỗ. Robot di chuyển đồng thời khi lịch cho phép. Phiên kết thúc khi các nhiệm vụ hoàn tất hoặc đạt điều kiện kết thúc của runner.
 
@@ -272,7 +301,7 @@ Các segment được đặt chỗ theo thời gian trên quỹ đạo quintic. 
 
 Local Safety sử dụng proximity sensor CoppeliaSim kết hợp cảm biến hình học lý tưởng theo hướng chuyển động; backend mock chỉ sử dụng cảm biến hình học. Ground truth dùng để sinh các phép đo này không trở thành phản hồi hiệu chỉnh định vị. Navigation và kiểm tra RELEASE sử dụng nguồn localization đã chọn. Evaluator đọc ground truth riêng để tính clearance, collision và reservation violation.
 
-Vật cản khai báo trong scenario đóng các cạnh liên quan đối với yêu cầu mới; robot đã được cấp quyền sử dụng local stop. Clearance sử dụng đường tròn bao footprint bán kính 0.40 m; simulator còn kiểm tra collision chassis với nhóm vật cản.
+Vật cản scenario là hình trụ đứng. Khi kích hoạt, bridge đặt bán kính XY bằng `obstacle.radius_m` và giữ nguyên chiều cao. Mock, cảm biến hình học và evaluator dùng cùng bán kính trong mặt phẳng kho. Trong atomic mode, vật cản đóng các cạnh liên quan đối với yêu cầu mới. Robot đã có quyền dùng cảm biến cục bộ để dừng. Clearance sử dụng đường tròn bao footprint robot bán kính 0,40 m. Simulator còn kiểm tra collision chassis với vật cản.
 
 Estimate không hữu hạn hoặc timestamp không hợp lệ gây `INVALID_LOCALIZATION`. Giao diện có thể giữ estimate hữu hạn gần nhất hoặc vị trí home để hiển thị trạng thái invalid; dữ liệu này không được sử dụng như localization hợp lệ. Atomic mode dừng robot và giữ tài nguyên bị chặn; timed mode chốt lỗi và phanh theo profile.
 

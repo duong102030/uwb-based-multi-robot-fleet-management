@@ -15,6 +15,11 @@ import sys
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))  # Support direct execution from a checkout.
+
+from tools.simulator_paths import simulator_path
+
+SIMULATOR_EXECUTABLE = "coppeliaSim.exe" if os.name == "nt" else "coppeliaSim.sh"
 SIMULATOR_CONFIG_PATH = ROOT / ".local/coppeliasim.json"
 STARTUP_ATTEMPTS = 150
 # Preserve the existing startup retry budget and wall-clock cleanup intervals.
@@ -34,13 +39,13 @@ def validate_simulator_directory(directory: str) -> Path:
 
     Raises:
         ValueError: If the directory is empty.
-        FileNotFoundError: If coppeliaSim.sh is absent or not executable.
+        FileNotFoundError: If the platform executable is absent or not executable.
         OSError: If filesystem access or path resolution fails.
     """
     if not directory.strip():
         raise ValueError("Simulator directory must not be empty")
     simulator_root = Path(directory).expanduser().resolve()
-    executable = simulator_root / "coppeliaSim.sh"
+    executable = simulator_root / SIMULATOR_EXECUTABLE
     if not executable.is_file() or not os.access(executable, os.X_OK):
         raise FileNotFoundError(f"Simulator executable unavailable: {executable}")
     return simulator_root
@@ -50,9 +55,10 @@ def resolve_simulator_directory(
     explicit_directory: str | None = None,
     *,
     reconfigure: bool = False,
+    prompt_on_launch: bool = False,
     config_path: Path = SIMULATOR_CONFIG_PATH,
 ) -> Path:
-    """Resolve CLI > environment > saved directory, or prompt once and save.
+    """Resolve CLI > environment > saved directory and optionally confirm at launch.
 
     Reconfiguration explicitly prompts instead of reading overrides or saved data.
     Invalid explicit/saved configuration raises an error without silently falling
@@ -62,6 +68,7 @@ def resolve_simulator_directory(
     Args:
         explicit_directory: CLI override, or None when not supplied.
         reconfigure: Ignore all existing selections and prompt to replace the file.
+        prompt_on_launch: An interactive launcher detected a terminal (including Git Bash).
         config_path: Local JSON file with a string ``simulator_root`` field.
 
     Returns:
@@ -74,31 +81,31 @@ def resolve_simulator_directory(
         OSError: If configuration cannot be read or saved. Save errors propagate
             without reporting success; invalid prompted paths are retried.
     """
+    selected_directory = None
     if not reconfigure:
-        selected_directory = (
-            explicit_directory
-            if explicit_directory is not None
-            else os.environ.get("COPPELIASIM_ROOT")
-        )
-        if selected_directory is not None:
-            return validate_simulator_directory(selected_directory)
-        if config_path.exists():
+        if explicit_directory is not None:
+            return validate_simulator_directory(explicit_directory)
+        selected_directory = os.environ.get("COPPELIASIM_ROOT")
+        if selected_directory is None and config_path.exists():
             configuration = json.loads(config_path.read_text(encoding="utf-8"))
             if not isinstance(configuration, dict) or not isinstance(
                 configuration.get("simulator_root"), str
             ):
                 raise ValueError(f"Invalid simulator configuration: {config_path}")
-            return validate_simulator_directory(configuration["simulator_root"])
+            selected_directory = configuration["simulator_root"]
+        if selected_directory is not None and not prompt_on_launch:
+            return validate_simulator_directory(selected_directory)
 
-    if not sys.stdin.isatty():
+    if not (sys.stdin.isatty() or prompt_on_launch):
         raise ValueError(
             "Run ./open_project.sh in a terminal to input the simulator directory, "
             "or set COPPELIASIM_ROOT / --sim-dir. "
             "Use tools/with_sim.py --reconfigure --configure-only to replace saved configuration."
         )
+    default_hint = f" [Enter = {selected_directory}]" if selected_directory else ""
     while True:
         print(
-            "Enter the CoppeliaSim directory path: ",
+            f"Enter CoppeliaSim installation folder or {SIMULATOR_EXECUTABLE} path{default_hint}: ",
             end="",
             file=sys.stderr,
             flush=True,
@@ -107,7 +114,17 @@ def resolve_simulator_directory(
         if not directory:
             raise ValueError("Simulator directory input cancelled")
         try:
-            simulator_root = validate_simulator_directory(directory.strip())
+            entry = directory.strip()
+            if not entry and selected_directory:
+                return validate_simulator_directory(selected_directory)
+            if len(entry) >= 2 and entry[0] == entry[-1] and entry[0] in ("\"", "'"):
+                entry = entry[1:-1]
+            candidate = Path(entry).expanduser()
+            if candidate.name == SIMULATOR_EXECUTABLE or (
+                os.name == "nt" and candidate.name.lower() == SIMULATOR_EXECUTABLE
+            ):
+                entry = str(candidate.parent)
+            simulator_root = validate_simulator_directory(entry)
         except (ValueError, OSError) as error:
             print(str(error), file=sys.stderr)
             continue
@@ -128,7 +145,7 @@ def validate_launch(simulator_root: Path, port: int) -> Path:
         port: Requested RPC port in 1..65535.
 
     Returns:
-        Executable coppeliaSim.sh path; does not launch or terminate processes.
+        Platform executable path. The port probe never terminates a listener.
 
     Raises:
         FileNotFoundError: For absent/nonexecutable simulator script.
@@ -137,7 +154,7 @@ def validate_launch(simulator_root: Path, port: int) -> Path:
     """
 
     simulator_root = validate_simulator_directory(str(simulator_root))
-    executable = simulator_root / "coppeliaSim.sh"
+    executable = simulator_root / SIMULATOR_EXECUTABLE
     if not 1 <= port <= 65535:
         raise ValueError("Simulator port must be in 1..65535")
 
@@ -152,11 +169,23 @@ def stop_owned_simulator(process: subprocess.Popen) -> None:
     """Terminate/reap only the launcher's recorded child process group.
 
     Args:
-        process: Popen child created with start_new_session=True by this launcher.
+        process: Simulator child created by this launcher.
 
-    Uses a wall-clock TERM grace period before KILL; never searches/kills arbitrary
-    listeners. Missing process groups are tolerated; other OS errors propagate.
+    Linux uses a TERM grace period before KILL. Windows targets the child's
+    process tree by PID. Errors stopping a live owned process propagate.
     """
+
+    if os.name == "nt":
+        if process.poll() is None:
+            # Select the recorded process tree, including simulator add-on children.
+            result = subprocess.run(
+                ["taskkill.exe", "/PID", str(process.pid), "/T", "/F"],
+                stdout=subprocess.DEVNULL, timeout=SHUTDOWN_TIMEOUT_S,
+            )
+            if result.returncode and process.poll() is None:
+                raise OSError(f"Could not stop owned simulator PID {process.pid}")
+        process.wait(timeout=SHUTDOWN_TIMEOUT_S)
+        return
 
     try:
         os.killpg(process.pid, signal.SIGTERM)
@@ -206,7 +235,9 @@ def main() -> int:
         '--sim-dir',
         help="Override the environment or saved simulator directory for this run",
     )
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--open-project", action="store_true", help="Open the saved scene and wait for GUI exit")
+    mode.add_argument(
         "--configure-only",
         action="store_true",
         help="Resolve the installation and print its path without launching",
@@ -217,44 +248,76 @@ def main() -> int:
         help="Prompt again and replace the saved installation directory",
     )
     parser.add_argument("--port", type=int, default=23000)
+    parser.add_argument("--prompt-path", action="store_true", help="Prompt on a terminal detected by the calling shell")
     parser.add_argument("--gui", action="store_true", default=True, help="Validated GUI mode")
     parser.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     command = args.command[1:] if args.command[:1] == ["--"] else args.command
 
-    if not command and not args.configure_only:
+    if args.open_project and command:
+        parser.error("--open-project does not take a controller command")
+    if not command and not args.configure_only and not args.open_project:
         parser.error("Provide command after --")
 
     try:
-        simulator_root = resolve_simulator_directory(args.sim_dir, reconfigure=args.reconfigure)
+        simulator_root = resolve_simulator_directory(
+            args.sim_dir,
+            reconfigure=args.reconfigure,
+            prompt_on_launch=args.prompt_path or (sys.stdin.isatty() and not args.configure_only),
+        )
     except (ValueError, OSError) as error:
         parser.error(f"{error}. To enter a new path, use --reconfigure --configure-only")
     if args.configure_only:
         print(simulator_root)
         return 0
     executable = validate_launch(simulator_root, args.port)
+    environment = os.environ.copy()
+    python_executable = Path(sys.executable)
+    python_bin = simulator_path(python_executable.parent) if os.name == "nt" else str(python_executable.parent)
+    environment["PATH"] = python_bin + os.pathsep + environment["PATH"]
+    simulator_command = [
+        str(executable),
+        f"-GzmqRemoteApi.rpcPort={args.port}",
+        f"-GdefaultPython={sys.executable}",
+        # CoppeliaSim 4.10's Python wrapper splits this value into words. The
+        # executable basename resolves via the venv-first PATH even with spaces.
+        f"-Gpython={python_executable.name}",
+        "-GpreferredSandboxLang=lua",
+        "-GzmqRemoteApi.verbose=0",
+    ]
+    # The supervisor handles Ctrl+C. Isolate the simulator so it remains alive
+    # until its owned children can be stopped together on either platform.
+    process_options = (
+        {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
+        if os.name == "nt"
+        else {"start_new_session": True}
+    )
+    if args.open_project:
+        simulator_command.append(simulator_path(ROOT / "simulation/warehouse.ttt"))
+        process = subprocess.Popen(
+            simulator_command, cwd=simulator_root, env=environment,
+            **process_options,
+        )
+        try:
+            return process.wait()
+        finally:
+            if process.poll() is None:
+                stop_owned_simulator(process)
+
     results = ROOT / "results"
     results.mkdir(exist_ok=True)
     # A new log per launcher avoids replacing another run's diagnostics.
     log_path = results / f"simulator_{args.port}_{time.time_ns()}.log"
-    environment = os.environ.copy()
-    environment["PATH"] = str(ROOT / ".venv/bin") + os.pathsep + environment["PATH"]
     print(f"Simulator log: {log_path}", file=sys.stderr, flush=True)
 
     with log_path.open("x") as log:
         process = subprocess.Popen(
-            [
-                str(executable),
-                f"-GzmqRemoteApi.rpcPort={args.port}",
-                f"-GdefaultPython={sys.executable}",
-                "-GpreferredSandboxLang=lua",
-                "-GzmqRemoteApi.verbose=0",
-            ],
+            simulator_command,
             cwd=simulator_root,
             env=environment,
             stdout=log,
             stderr=subprocess.STDOUT,
-            start_new_session=True,
+            **process_options,
         )
         primary_error = None
 
@@ -284,7 +347,7 @@ def main() -> int:
         finally:
             try:
                 stop_owned_simulator(process)
-            except OSError as cleanup_error:
+            except (OSError, subprocess.TimeoutExpired) as cleanup_error:
                 if primary_error is None:
                     raise
 

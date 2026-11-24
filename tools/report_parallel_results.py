@@ -14,6 +14,7 @@ from config.validation import load_json
 from tools.evidence import (
     default_report_path,
     load_records,
+    require_backend,
     require_cases,
     validate_junit,
     write_json_new,
@@ -88,6 +89,8 @@ def main() -> None:
     args = parser.parse_args()
     native = load_records(args.native_report)
     mock = load_records(args.mock_report)
+    require_backend(native, "coppelia", args.native_report.parent)
+    require_backend(mock, "mock", args.mock_report.parent)
     require_cases(native, {("demo", seed) for seed in (42, 43, 44)})
     require_cases(mock, {(name, 42) for name in MOCK_SCENARIOS})
 

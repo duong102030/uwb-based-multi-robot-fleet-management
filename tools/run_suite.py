@@ -3,6 +3,7 @@
 from pathlib import Path
 import argparse
 import json
+import os
 import subprocess
 import sys
 
@@ -52,7 +53,7 @@ def main() -> int:
             result = subprocess.run(
                 [sys.executable, str(ROOT / "main.py"), "--backend", args.backend,
                  "--scenario", scenario_name, "--seed", str(seed), "--port", str(args.port)],
-                capture_output=True, text=True,
+                capture_output=True, encoding="utf-8", env={**os.environ, "PYTHONIOENCODING": "utf-8"},
             )
 
             try:
@@ -61,10 +62,10 @@ def main() -> int:
                 if not isinstance(record, dict):
                     raise ValueError("Runner returned a non-object")
 
-                record.update(scenario=scenario_name, seed=seed, exit_code=result.returncode)
+                record.update(backend=args.backend, scenario=scenario_name, seed=seed, exit_code=result.returncode)
                 record["accepted"] = record.get("accepted") is True and result.returncode == 0
             except (ValueError, TypeError):
-                record = {"scenario": scenario_name, "seed": seed, "exit_code": result.returncode,
+                record = {"backend": args.backend, "scenario": scenario_name, "seed": seed, "exit_code": result.returncode,
                           "accepted": False, "error": result.stderr or result.stdout}
 
             reports.append(record)

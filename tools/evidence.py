@@ -5,7 +5,7 @@ from pathlib import Path
 import json
 import xml.etree.ElementTree as ET
 
-from config.validation import parse_finite_float, reject_json_constant
+from config.validation import load_json, parse_finite_float, reject_json_constant
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -60,7 +60,7 @@ def load_records(path: Path) -> list[dict]:
 
     # Suite roots are arrays; use the same strict decoder as config objects.
     records = json.loads(
-        path.read_text(),
+        path.read_text(encoding="utf-8"),
         parse_float=parse_finite_float,
         parse_constant=reject_json_constant,
     )
@@ -92,6 +92,30 @@ def load_records(path: Path) -> list[dict]:
             raise ValueError(f"Unsafe recorded run in {path}")
 
     return records
+
+
+def require_backend(records: list[dict], backend: str, report_dir: Path) -> None:
+    """Verify the recorded backend against each run manifest before aggregation.
+
+    Historical suites store absolute paths from the original machine. Relocated
+    evidence keeps its run directory next to the suite. Missing manifests and
+    conflicting backend, scenario or seed fail validation.
+    """
+    for record in records:
+        if record.get("backend", backend) != backend or not record.get("results"):
+            raise ValueError(f"Expected {backend} run evidence")
+        run_path = Path(record["results"].replace("\\", "/"))
+        manifest_path = report_dir / run_path.name / "manifest.json"
+        if not manifest_path.is_file():
+            manifest_path = run_path / "manifest.json"
+        manifest = load_json(manifest_path)
+        scenario = manifest["scenario"]
+        if (
+            manifest["software"]["backend"] != backend
+            or scenario["name"] != record["scenario"]
+            or scenario["seed"] != record["seed"]
+        ):
+            raise ValueError(f"Run manifest does not match {backend} evidence: {manifest_path}")
 
 
 def require_cases(records: list[dict], expected: set[tuple[str, int]]) -> None:

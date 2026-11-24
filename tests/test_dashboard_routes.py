@@ -1,13 +1,40 @@
 """HTTP asset whitelist, bounded commands and strict request/receipt behavior."""
 
 from types import SimpleNamespace
+import errno
 import json
 import urllib.error
 import urllib.request
 
 import pytest
 
+from tools import dashboard as dashboard_module
 from tools.dashboard import COMMAND_QUEUE_CAPACITY, Dashboard, RECEIPT_CAPACITY
+
+
+@pytest.mark.parametrize("reason", [errno.EACCES, errno.EADDRINUSE])
+@pytest.mark.integration
+def test_auto_dashboard_recovers_only_for_implicit_port(monkeypatch, reason):
+    """An unavailable preferred port permits automatic binding while fixed ports stay strict."""
+    server_class = dashboard_module.ThreadingHTTPServer
+    preferred = dashboard_module.PREFERRED_DASHBOARD_PORT
+
+    def bind(address, handler):
+        if address[1] == preferred:
+            raise OSError(reason, "port unavailable")
+        return server_class(address, handler)
+
+    monkeypatch.setattr(dashboard_module, "ThreadingHTTPServer", bind)
+    instance = Dashboard(None)
+    try:
+        url = f"http://127.0.0.1:{instance.server.server_port}/api/state"
+        with urllib.request.urlopen(url, timeout=2) as response:
+            assert response.status == 200
+    finally:
+        instance.close()
+    with pytest.raises(OSError) as failure:
+        Dashboard(preferred)
+    assert failure.value.errno == reason
 
 
 @pytest.fixture

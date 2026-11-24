@@ -6,6 +6,7 @@ from unittest.mock import Mock
 import copy
 import json
 import math
+import os
 import subprocess
 import sys
 
@@ -24,13 +25,14 @@ from robot.motion_profile import limits
 from tools import update_scene
 from tools.evidence import (
     load_records,
+    require_backend,
     require_cases,
     require_scene_checks,
     validate_junit,
     write_json_new,
 )
 from tools.run_logger import RunLogger
-from tools.with_sim import stop_owned_simulator, validate_launch
+from tools.with_sim import SIMULATOR_EXECUTABLE, stop_owned_simulator, validate_launch
 import main
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,6 +47,54 @@ def setup_data():
     scenario = load_json(ROOT / 'config/scenarios/demo.json')
     config.update(scenario['robot_overrides'])
     return world, config, scenario
+
+
+@pytest.mark.integration
+def test_blocked_second_trip_keeps_waiting_at_home(setup_data):
+    """A completed trajectory cannot grant or complete a later blocked task."""
+    world, config, scenario = setup_data
+    scenario.update(robots=2, localization={"mode": "L0"}, tasks=[
+        {"id": "A", "robot": None, "stops": ["Pickup_A"]},
+        {"id": "B", "robot": "AMR_01", "stops": ["Home_02"]},
+    ])
+    validate_configuration(world, config, scenario)
+    fleet = ParallelFleet(Graph(world), world, config, scenario, Mock())
+    adapter = MockAdapter(world, config, 2)
+    while adapter.now < 25:
+        now, truth = adapter.read()
+        adapter.step(*fleet.tick(adapter, truth, now))
+    assert [task["task_id"] for task in fleet.completed] == ["A"]
+    assert fleet.agents["AMR_01"].status.safety_stop == "PLANNING_WAIT"
+    assert "AMR_01" not in fleet.reservations.plans
+
+
+@pytest.mark.integration
+def test_idle_localization_fault_rejects_nominal_run(setup_data, tmp_path):
+    """A timed fleet fault during an empty interactive session rejects the run."""
+    _, _, scenario = setup_data
+    scenario.update(tasks=[], interactive=True, duration_s=2, localization={"mode": "L1", "dropout": 1})
+    scenario_path = tmp_path / "idle.json"
+    scenario_path.write_text(json.dumps(scenario), encoding="utf-8")
+    output = tmp_path / "run"
+    args = main.parser().parse_args([
+        "--backend", "mock", "--scenario", str(scenario_path), "--output", str(output),
+    ])
+    assert main.run(args) == 2
+    metrics = load_json(output / "metrics.json")
+    assert metrics["faults"] and not metrics["accepted"]
+
+
+@pytest.mark.unit
+def test_relocated_legacy_mock_manifest_rejected_as_native(tmp_path):
+    """Legacy reports require a matching manifest before counting native runs."""
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    manifest = {"software": {"backend": "mock"}, "scenario": {"name": "demo", "seed": 42}}
+    (run_dir / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    records = [{"results": "/previous/checkout/run", "scenario": "demo", "seed": 42}]
+    require_backend(records, "mock", tmp_path)
+    with pytest.raises(ValueError, match="does not match"):
+        require_backend(records, "coppelia", tmp_path)
 
 
 @pytest.mark.parametrize(
@@ -365,8 +415,8 @@ def test_scene_and_junit_acceptance_do_not_use_optimized_away_assertions(tmp_pat
         validate_junit(unit)
 
     command = 'from tools.evidence import require_scene_checks; require_scene_checks({"accepted": True})'
-    result = subprocess.run([sys.executable, '-O', '-c', command], cwd=ROOT, capture_output=True, text=True)
-    assert result.returncode != 0 and 'ValueError' in result.stderr
+    result = subprocess.run([sys.executable, '-O', '-c', command], cwd=ROOT, capture_output=True)
+    assert result.returncode != 0 and b'ValueError' in result.stderr
 
 
 @pytest.mark.unit
@@ -376,7 +426,7 @@ def test_launcher_rejects_missing_executable_and_occupied_port(tmp_path, monkeyp
     with pytest.raises(FileNotFoundError):
         validate_launch(tmp_path, 23000)
 
-    executable = tmp_path / 'coppeliaSim.sh'
+    executable = tmp_path / SIMULATOR_EXECUTABLE
     executable.write_text('#!/bin/sh\nexit 0\n')
     executable.chmod(0o755)
     connection = Mock()
@@ -396,6 +446,15 @@ def test_launcher_cleanup_uses_only_owned_group(monkeypatch):
     """Cleanup signals must target only the recorded child process group."""
 
     process = Mock(pid=12345)
+    if os.name == "nt":
+        process.poll.return_value = None
+        kill_tree = Mock(return_value=SimpleNamespace(returncode=0))
+        monkeypatch.setattr(subprocess, "run", kill_tree)
+        stop_owned_simulator(process)
+        assert kill_tree.call_args.args[0] == ["taskkill.exe", "/PID", "12345", "/T", "/F"]
+        process.wait.assert_called_once()
+        return
+
     signals = []
 
     def kill_group(pid, value):
@@ -452,7 +511,7 @@ def test_scene_updater_changes_code_only(monkeypatch):
 
     adapter = Mock()
     adapter.sim.getIntProperty.return_value = 2
-    adapter.sim.getStringProperty.return_value = (ROOT / 'simulation/scripts/fleet_bridge.lua').read_text()
+    adapter.sim.getStringProperty.return_value = (ROOT / 'simulation/scripts/fleet_bridge.lua').read_text(encoding="utf-8")
     monkeypatch.setattr(update_scene, 'CoppeliaSimAdapter', lambda *args: adapter)
     update_scene.update_scene(23020)
     adapter.sim.setStringProperty.assert_called_once()

@@ -34,7 +34,7 @@ class TaskScheduler:
         """
 
         for task in list(self.queue):
-            if task.get('robot', robot) == robot:
+            if task.get('robot') in (None, robot):
                 self.queue.remove(task)
                 return task
 

@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from tools.simulator_client import open_simulator_client
+from tools.simulator_paths import simulator_path
 
 SCENE_LOAD_SETTLE_S = .3
 RGB_CHANNEL_COUNT = 3
@@ -57,7 +58,7 @@ def capture(port: int) -> None:
         if sim.getSimulationState() != sim.simulation_stopped:
             raise RuntimeError('Stop simulation before capturing scene')
 
-        sim.loadScene(str(ROOT / 'simulation/warehouse.ttt'))
+        sim.loadScene(simulator_path(ROOT / 'simulation/warehouse.ttt'))
         time.sleep(SCENE_LOAD_SETTLE_S)
         camera_handle = sim.getObject('/Warehouse/Cameras/Overview')
         sim.handleVisionSensor(camera_handle)

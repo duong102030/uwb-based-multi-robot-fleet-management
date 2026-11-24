@@ -12,6 +12,7 @@ sys.path.insert(0, str(ROOT))
 from config.validation import parse_finite_float, reject_json_constant
 from tools.evidence import (
     default_report_path,
+    require_backend,
     require_scene_checks,
     validate_junit,
     write_json_new,
@@ -54,7 +55,7 @@ def main():
         """
 
         return json.loads(
-            (input_dir / name).read_text(),
+            (input_dir / name).read_text(encoding="utf-8"),
             parse_float=parse_finite_float,
             parse_constant=reject_json_constant,
         )
@@ -72,6 +73,8 @@ def main():
 
     unit_count = validate_junit(input_dir / 'unit_tests.xml')
     native = baseline + uwb + transport
+    require_backend(native, "coppelia", input_dir)
+    require_backend(mock, "mock", input_dir)
     require_cases(baseline, {(name, 42) for name in SCENARIOS})
     require_cases(mock, {(name, seed) for name in SCENARIOS for seed in (42, 43, 44)})
     require_scene_checks(scene)

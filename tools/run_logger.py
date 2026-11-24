@@ -45,7 +45,7 @@ class RunLogger:
 
         try:
             self.events = self.resources.enter_context((self.out / 'events.jsonl').open('w'))
-            self.telemetry = self.resources.enter_context((self.out / 'telemetry.csv').open('w', newline=''))
+            self.telemetry = self.resources.enter_context((self.out / 'telemetry.csv').open('w', newline='', encoding='utf-8'))
             telemetry_fields = [
                 'time_s', 'robot_id', 'task_id', 'state', 'safety_stop',
                 'gt_x', 'gt_y', 'gt_yaw', 'est_x', 'est_y',
@@ -234,7 +234,7 @@ class RunLogger:
         safe = self.collisions == 0 and self.native_collisions == 0 and (self.violations == 0)
         faults = [r for r, a in fleet.agents.items() if a.status.state == 'FAULT']
         fault_ok = bool(faults) and any((v.state == 'BLOCKED' for v in fleet.traffic.table.resources.values()))
-        accepted = safe and (fault_ok if expected_fault else completed == total)
+        accepted = safe and (fault_ok if expected_fault else completed == total and not faults)
         metrics = {
             'minimum_robot_gap_m': None if math.isinf(self.min_robot_gap) else self.min_robot_gap,
             'max_simultaneously_moving': self.max_moving,
@@ -258,7 +258,7 @@ class RunLogger:
             json.dumps(metrics, indent=2, allow_nan=False) + '\n',
         )
 
-        with (self.out / 'tasks.csv').open('w', newline='') as f:
+        with (self.out / 'tasks.csv').open('w', newline='', encoding='utf-8') as f:
             fields = ['task_id', 'robot_id', 'assigned_s', 'completed_s', 'duration_s', 'waiting_s']
             w = csv.DictWriter(f, fieldnames=fields)
             w.writeheader()

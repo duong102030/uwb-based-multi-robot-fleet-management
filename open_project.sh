@@ -1,22 +1,11 @@
 #!/usr/bin/env bash
 # Open the saved warehouse scene in a foreground CoppeliaSim process.
-# Args: none. Resolve the shared local configuration, prompting on first use.
-# exec transfers process ownership to the simulator; no fleet controller is started.
+# Accept launcher options. Confirm the installation path on an interactive terminal.
+# The launcher waits for the GUI to close and propagates its exit status.
 
 set -euo pipefail
 
-task_root="$(cd "$(dirname "$0")" && pwd)"
-if [[ ! -x "$task_root/.venv/bin/python" ]]; then
-  echo "Run ./setup.sh first." >&2
-  exit 1
-fi
-sim_dir="$("$task_root/.venv/bin/python" "$task_root/tools/with_sim.py" --configure-only)"
-
-export PATH="$task_root/.venv/bin:$PATH"
-cd "$sim_dir"
-
-exec ./coppeliaSim.sh \
-  -GpreferredSandboxLang=lua \
-  "-GdefaultPython=$task_root/.venv/bin/python" \
-  -GzmqRemoteApi.rpcPort=23000 \
-  "$task_root/simulation/warehouse.ttt"
+cd "$(dirname "$0")"
+source tools/project_env.sh
+require_project_python
+exec "$project_python" tools/with_sim.py --open-project "${simulator_prompt_args[@]}" "$@"

@@ -7,6 +7,7 @@ from http.client import HTTPException
 from pathlib import Path
 import argparse
 import json
+import os
 import subprocess
 import sys
 import time
@@ -59,7 +60,8 @@ def main():
         str(args.port),
         '--dashboard',
         str(args.dashboard),
-    ], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=ROOT)
+    ], stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8", cwd=ROOT,
+        env={**os.environ, "PYTHONIOENCODING": "utf-8"})
     deadline = time.monotonic() + 180
 
     def state():

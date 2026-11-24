@@ -82,7 +82,7 @@ def run(args: argparse.Namespace) -> int:
     config.update(scenario.get("robot_overrides", {}))
     validate_configuration(world, config, scenario)
 
-    if not 1 <= args.port <= 65535 or not 0 <= args.dashboard <= 65535:
+    if not 1 <= args.port <= 65535 or (args.dashboard is not None and not 0 <= args.dashboard <= 65535):
         raise ValueError("Invalid API/dashboard port")
 
     graph = Graph(world)
@@ -116,7 +116,7 @@ def run(args: argparse.Namespace) -> int:
         fleet_class = ParallelFleet if scenario.get("coordination") == "timed" else FleetManager
         fleet = fleet_class(graph, world, config, scenario, log)
 
-        if args.dashboard:
+        if args.dashboard != 0:
             dashboard = Dashboard(args.dashboard)
 
         if args.backend == "coppelia":
@@ -256,7 +256,10 @@ def parser() -> argparse.ArgumentParser:
     arguments.add_argument("--output")
     arguments.add_argument("--realtime", action="store_true")
     arguments.add_argument("--render", action="store_true")
-    arguments.add_argument("--dashboard", type=int, default=0, metavar="PORT")
+    dashboard = arguments.add_mutually_exclusive_group()
+    dashboard.add_argument("--dashboard", type=int, default=0, metavar="PORT")
+    dashboard.add_argument("--dashboard-auto", dest="dashboard", action="store_const", const=None,
+                           help="Prefer localhost:8080 and print the available listener URL")
     return arguments
 
 

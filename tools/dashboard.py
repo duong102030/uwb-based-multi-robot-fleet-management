@@ -7,6 +7,7 @@ world-frame XY/yaw and SI measurements. APPLIED is not task completion.
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
+import errno
 import json
 import math
 import queue
@@ -25,16 +26,18 @@ COMMAND_QUEUE_CAPACITY = 128
 RECEIPT_CAPACITY = 256
 MAX_BODY_BYTES = 8192
 REQUEST_TIMEOUT_S = 5
+PREFERRED_DASHBOARD_PORT = 8080
 
 
 class Dashboard:
     """Own a bounded command queue and immutable-by-publication HTTP snapshots."""
 
-    def __init__(self, port: int):
+    def __init__(self, port: int | None):
         """Start the owned localhost HTTP server without accessing fleet state.
 
         Args:
-            port: Listener port; 0 requests an ephemeral test port.
+            port: Fixed listener port, 0 for an OS-assigned port, or None to
+                prefer 8080 and let the OS assign a port if 8080 is unavailable.
 
         Raises:
             OSError: If the address cannot be bound.
@@ -184,7 +187,15 @@ class Dashboard:
             def log_message(self, *_args):
                 """Keep polling access logs out of the runner's JSON stdout protocol."""
 
-        self.server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+        bind_port = PREFERRED_DASHBOARD_PORT if port is None else port
+        try:
+            self.server = ThreadingHTTPServer(("127.0.0.1", bind_port), Handler)
+        except OSError as error:
+            if port is not None or error.errno not in (errno.EADDRINUSE, errno.EACCES):
+                raise
+            # Bind port zero directly so the OS selects and reserves it in one operation.
+            self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+            print(f"Dashboard port {bind_port} unavailable; using an available port.", flush=True)
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
         print(f"Dashboard: http://127.0.0.1:{self.server.server_port}", flush=True)

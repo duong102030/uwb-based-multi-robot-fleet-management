@@ -1,0 +1,2 @@
+# Bash reads these files on both Ubuntu and Git for Windows.
+*.sh text eol=lf

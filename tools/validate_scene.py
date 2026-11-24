@@ -3,6 +3,7 @@
 from pathlib import Path
 import argparse
 import json
+import math
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -15,6 +16,8 @@ from tools.evidence import default_report_path, require_scene_checks, write_json
 WATCHDOG_TEST_SPEED_MPS = .65
 IDLE_STEPS = 10
 STALE_STEPS = 20
+# Different test fixtures exercise both growth and shrinkage of the same native handle.
+OBSTACLE_TEST_RADII_M = (0.55, 0.25)
 
 
 def validate_scene(port: int, report_path: Path) -> dict:
@@ -45,7 +48,7 @@ def validate_scene(port: int, report_path: Path) -> dict:
     adapter = CoppeliaSimAdapter(world, config, 3, port)
 
     try:
-        source = (ROOT / "simulation/scripts/fleet_bridge.lua").read_text()
+        source = (ROOT / "simulation/scripts/fleet_bridge.lua").read_text(encoding="utf-8")
 
         if adapter.sim.getStringProperty(adapter.bridge, "code") != source:
             raise ValueError("Saved scene bridge differs from Lua source; update scene first")
@@ -57,6 +60,15 @@ def validate_scene(port: int, report_path: Path) -> dict:
             if len(snapshot["robots"]) != count:
                 raise ValueError("Repeated bridge configure returned the wrong robot count")
 
+        obstacle_handle = adapter.sim.getObject("/Warehouse/Obstacle")
+        for radius_m in OBSTACLE_TEST_RADII_M:
+            adapter.set_obstacle({"x": 0, "y": 0, "radius_m": radius_m})
+            _, shape_type, dimensions = adapter.sim.getShapeGeomInfo(obstacle_handle)
+            if shape_type != adapter.sim.primitiveshape_cylinder or not all(
+                math.isclose(size_m, 2 * radius_m, rel_tol=1e-6) for size_m in dimensions[:2]
+            ):
+                raise ValueError("Native obstacle geometry differs from scenario radius")
+        adapter.set_obstacle(None)
         adapter.set_rendering(False)
         adapter.start()
         _, initial = adapter.read()
@@ -94,6 +106,7 @@ def validate_scene(port: int, report_path: Path) -> dict:
             raise ValueError("Simulation-time watchdog failed to stop stale commands")
 
         report = {
+            "obstacle_cylinder_radii_m": list(OBSTACLE_TEST_RADII_M),
             "accepted": True, "bridge_source_matches": True, "reconfigure_robot_counts": [3, 10, 3], "idle_without_controller": True,
             "watchdog_stops_stale_command": True, "watchdog_travel_m": travel_m,
             "config_timeout_s": config["command_timeout_s"], "software": adapter.manifest(),
