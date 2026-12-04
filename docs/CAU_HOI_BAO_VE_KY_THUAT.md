@@ -4,6 +4,10 @@ Tài liệu ôn tập nguyên lý mobile robot, kiến trúc phần mềm và ki
 
 Các ví dụ tính toán là minh họa lý thuyết theo tham số đã chỉ rõ. Kết quả thực nghiệm được dẫn từ báo cáo lịch sử kèm phạm vi của từng lần chạy. Phiên biên soạn này chỉ kiểm tra tài liệu và liên kết nguồn.
 
+Ngày 04/12/2026 bổ sung Mục 11, giải thích xuyên suốt trường hợp hai robot cùng đến Pickup_A. Hai hình mới dùng tọa độ graph và kết quả gọi planner trực tiếp từ checkout. Thời gian trên hình là phase time của kế hoạch. Phần bổ sung được kiểm tra bằng tính toán offline, chưa chạy lại CoppeliaSim cho ví dụ này.
+
+Bổ sung tiếp ngày 04/12/2026, cả 44 câu có ảnh minh họa PNG và tình huống phân tích từng bước. Các sơ đồ luồng được xuất thành ảnh từ nội dung sơ đồ đang có. Phép tính được đối chiếu bằng các hàm của repository khi áp dụng được. Những phần đề xuất thử nghiệm hoặc hướng triển khai phần cứng được ghi rõ phạm vi trong từng câu.
+
 ## Mục lục
 
 1. [Bài toán, phạm vi và vận hành](#1-bai-toan)
@@ -16,6 +20,7 @@ Các ví dụ tính toán là minh họa lý thuyết theo tham số đã chỉ 
 8. [Kiểm chứng và câu hỏi phản biện](#8-kiem-chung)
 9. [Trình tự demo và bản đồ mã nguồn](#9-demo)
 10. [Suy luận toán học từ nguyên lý đến implementation](#10-suy-luan)
+11. [Hai robot cùng đến một trạm, từ tuyến đường đến chuyển động](#11-hai-robot-cung-den-tram)
 
 <a id="1-bai-toan"></a>
 ## 1. Bài toán, phạm vi và vận hành
@@ -24,18 +29,7 @@ Các ví dụ tính toán là minh họa lý thuyết theo tham số đã chỉ 
 
 **Minh họa — Mục tiêu và các tầng thực hiện**
 
-```mermaid
-flowchart TD
-    N0["Task: robot và trạm đích"]
-    N1["Routing: tuyến đi và về"]
-    N2["Coordination: quyền và lịch"]
-    N3["Tracking: vận tốc mỗi tick"]
-    N4["Adapter: chuyển động mô phỏng"]
-    N0 --> N1
-    N1 --> N2
-    N2 --> N3
-    N3 --> N4
-```
+![Luồng giải thích Câu 01, Project giải quyết bài toán gì?](images/defense_q01_flow.png)
 
 **Ví dụ trọng tâm** — AMR_01 nhận Pickup_A. Fleet xây tuyến từ home đến trạm rồi trở về, đồng thời xét kế hoạch robot khác.
 
@@ -53,22 +47,25 @@ Nếu AMR_02 có tuyến cắt tuyến đó, bài toán thêm ràng buộc sử 
 
 **Tự kiểm tra hiểu bài** — Khi robot đã có route nhưng chưa có quyền khởi hành, hãy tìm trạng thái WAITING và các event cấp quyền. Việc tìm được đường và việc được phép thực hiện có hai điều kiện hoàn tất riêng.
 
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+AMR_01 nhận một task tới Pickup_A, payload 600 kg, rồi trở về Home_01.
+
+1. Task cho biết mục tiêu vận hành. RobotAgent.assign() ghép tuyến Home_01 → MW → Home_01 vì Pickup_A ánh xạ tới MW.
+2. Hai cạnh của vòng đi và về cùng dài 1,1 m. Tổng chiều dài hình học là 2,2 m, trước khi xét thời gian phục vụ và chờ.
+3. Trong timed mode, planner thêm thời gian vào từng đoạn rồi xét robot khác. Robot chỉ được bám sau khi grant đúng task/token được nhận.
+4. Đến trạm, robot thực hiện service rồi trở về. TASK_COMPLETED được ghi khi điều kiện cuối hành trình được thỏa mãn.
+
+**Dữ liệu cần đối chiếu** — Đọc cùng task ID trong TASK_ASSIGN, TIMED_GRANT và TASK_COMPLETED để nối nhiệm vụ với tuyến và lịch.
+
+**Điều kiện của ví dụ** — Chiều dài 2,2 m được suy từ graph. Thời gian hoàn thành còn phụ thuộc profile tải, phase, sensing và lịch.
+
+
 ### Câu 02. Tiêu chí nào đánh giá hệ thống thành công?
 
 **Minh họa — Đọc kết quả theo thứ tự**
 
-```mermaid
-flowchart TD
-    N0["Manifest: xác định điều kiện run"]
-    N1["Metric: task và lỗi"]
-    N2["Metric: collision và reservation"]
-    N3["Đối chiếu tiêu chí accepted"]
-    N4["Đánh giá thời gian và throughput"]
-    N0 --> N1
-    N1 --> N2
-    N2 --> N3
-    N3 --> N4
-```
+![Luồng giải thích Câu 02, Tiêu chí nào đánh giá hệ thống thành công?](images/defense_q02_flow.png)
 
 **Ví dụ trọng tâm** — 3 task trong 120 s cho throughput quy đổi 90 task/giờ. Cần đọc cùng số lỗi và va chạm trước khi kết luận.
 
@@ -89,17 +86,25 @@ Công thức throughput xuất phát từ số nhiệm vụ chia khoảng thời
 
 `task_success_rate = completed/total`, và code đặt bằng 1 khi total=0 để tránh chia 0. Vì vậy phiên interactive chưa nhận task có tỷ lệ 1 vẫn cần được diễn giải cùng số task bằng 0. `accepted` kiểm tiêu chí phần mềm của run, với phạm vi phụ thuộc backend và cấu hình.
 
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+Ví dụ tổng hợp có 3 task, hoàn thành 3 task trong 120 s simulation.
+
+1. Tỷ lệ hoàn thành bằng 3/3 = 1. Throughput quy đổi bằng 3 × 3600/120 = 90 task/giờ simulation.
+2. Nếu faults rỗng và cả collision hình học, native collision, reservation violations đều bằng 0, nhánh nominal mới đủ điều kiện accepted.
+3. Giữ nguyên 3/3 nhưng thêm một robot FAULT thì nhánh nominal phải bị từ chối. Tổng số task hoàn thành không tự làm mất điều kiện lỗi.
+4. Với expected_fault=true, phải đọc lại tiêu chí FAULT cùng BLOCKED và các bộ đếm va chạm/vi phạm.
+
+**Dữ liệu cần đối chiếu** — Đối chiếu tasks_total, tasks_completed, faults, blocked_resources và accepted trong cùng metrics.json.
+
+**Điều kiện của ví dụ** — Các số 3 và 120 là ví dụ tính tay. Phát biểu hiệu năng thực nghiệm phải dẫn một run đã lưu.
+
+
 ### Câu 03. Phần nào do project xây dựng và phần nào sử dụng thư viện?
 
 **Minh họa — Ranh giới phần mềm**
 
-```mermaid
-flowchart LR
-    A["Project: mô hình và quyết định"] --> B["NumPy: phép tính số"]
-    A --> C["Adapter: Remote API"]
-    C --> D["CoppeliaSim: scene"]
-    A --> E["Logger: bằng chứng run"]
-```
+![Luồng giải thích Câu 03, Phần nào do project xây dựng và phần nào sử dụng thư viện?](images/defense_q03_flow.png)
 
 **Ví dụ trọng tâm** — Project lập hệ phương trình range, NumPy giải least squares, còn simulator cung cấp truth để sinh phép đo.
 
@@ -115,18 +120,25 @@ Bắt đầu từ `main.run()` để thấy thứ tự gọi các module. Theo `
 
 Ví dụ A* quyết định chuỗi node bằng dữ liệu graph, còn CoppeliaSim cung cấp pose qua Remote API. NumPy giải least squares, còn project quyết định phương trình range, cấu hình noise và chính sách lỗi. Khi giải thích đóng góp, nêu rõ thuật toán và cách tích hợp nào nằm trong mã project, thư viện nào thực hiện phép tính nền.
 
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+Xét một phép đổi vận tốc body thành tốc độ bốn bánh và một lời gọi RPC.
+
+1. MecanumController.wheels() trong repository trực tiếp tính biểu thức theo r, k và ba thành phần vận tốc.
+2. A*, ghép tuyến, reservation và chính sách task cũng do mã repository quyết định.
+3. NumPy giải các bài toán least squares của multilateration. ZeroMQ client thực hiện giao tiếp RPC với API simulator.
+4. CoppeliaSim cung cấp scene, object, callback và native collision. Kết quả do nhiều tầng ghép lại nên cần chỉ ra tầng nào thực hiện từng việc.
+
+**Dữ liệu cần đối chiếu** — Theo một call từ main.create_adapter() đến CoppeliaSimAdapter.step(), rồi tìm FleetBridge.apply() trong Lua.
+
+**Điều kiện của ví dụ** — Việc gọi thư viện để tính số hoặc vận chuyển dữ liệu không tự xác nhận thuật toán fleet hay scene đã được kiểm chứng.
+
+
 ### Câu 04. Vì sao chạy `demo` thì robot tự chạy? Làm sao để robot chờ giao nhiệm vụ?
 
 **Minh họa — Từ scenario đến nhiệm vụ**
 
-```mermaid
-flowchart TD
-    A["Đọc scenario và tạo scheduler"] --> B{"Có task phù hợp?"}
-    B -->|Có| C["Phân công và lập lịch"]
-    B -->|Chưa| D["Interactive tiếp tục chờ"]
-    D --> E["Dashboard submit task"]
-    E --> B
-```
+![Luồng giải thích Câu 04, Vì sao chạy `demo` thì robot tự chạy? Làm sao để robot chờ giao nhiệm vụ?](images/defense_q04_flow.png)
 
 **Ví dụ trọng tâm** — demo có ba task ban đầu. interactive có danh sách rỗng, chờ submit và tiếp tục đến giới hạn thời lượng. Ô “Có task” chỉ được thực hiện khi queue có nhiệm vụ phù hợp.
 
@@ -152,12 +164,26 @@ Dashboard cho chọn robot, trạm và tải trước khi gửi. Giới hạn ph
 
 `interactive=true` làm runner tiếp tục sau khi mọi task hiện có hoàn thành. Giới hạn duration vẫn được kiểm theo simulation time. Khi cần chạy phiên mới, dừng controller cũ, chờ simulator Stopped rồi khởi động lại để tránh hai vòng điều khiển cùng ghi lệnh.
 
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+Simulator đã mở bằng open_project.sh và đang Stopped. Người dùng muốn tự giao nhiệm vụ.
+
+1. Trong Git Bash thứ hai ở gốc repo, chạy .venv/Scripts/python.exe main.py --backend coppelia --scenario interactive --realtime --dashboard-auto.
+2. interactive có tasks rỗng và interactive=true. Fleet khởi đầu với robot ở home, tiếp tục nhận lệnh khi các task đã xong.
+3. Mở URL in sau Dashboard, chọn robot, trạm và payload. Đọc QUEUED rồi APPLIED để xác nhận đường tiếp nhận lệnh.
+4. Theo dõi đến TASK_COMPLETED nếu cần xác nhận trọn nhiệm vụ. Giới hạn phiên interactive là 3600 s simulation.
+
+**Dữ liệu cần đối chiếu** — So tasks của demo với interactive và điều kiện fleet.done trong main.run(). Linux dùng .venv/bin/python.
+
+**Điều kiện của ví dụ** — Controller yêu cầu scene Stopped trước startup và nạp lại scene đã lưu. Thời gian wall-clock có thể vượt duration simulation.
+
+
 <a id="2-mobile-robot"></a>
 ## 2. Nguyên lý chuyển động mobile robot
 
 ### Câu 05. Robot dùng cấu hình chuyển động nào? Vì sao có thể đi ngang?
 
-![Hình 1. Bố trí bánh và dấu tốc độ khi đi ngang](images/mecanum_lateral.svg)
+![Hình 1. Bố trí bánh và dấu tốc độ khi đi ngang](images/mecanum_lateral.png)
 
 **Hình 1. Bố trí bánh và dấu tốc độ khi đi ngang.** Theo mũi tên +yB để xác định chiều chuyển động thân. Nét chéo là sơ đồ trục con lăn tiếp xúc trong mô hình, các dấu ± dùng quy ước tốc độ bánh của project. Đây là hình giải thích hình học, không phải ảnh chụp scene.
 
@@ -171,9 +197,23 @@ Project triển khai ánh xạ động học X-roller và hoạt ảnh joint bá
 
 **Nguồn triển khai** gồm `MecanumController.wheels()` và `sysCall_actuation()`. [Động học Python](../robot/mecanum_controller.py) · [Lua bridge](../simulation/scripts/fleet_bridge.lua)
 
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+Muốn đi ngang theo body +y với vy = 0,5 m/s, vx = 0 và omega = 0.
+
+1. Dùng bán kính bánh r = 0,075 m. Mỗi độ lớn tốc độ bánh là 0,5/0,075 = 6,667 rad/s.
+2. Theo thứ tự FL, FR, RL, RR, vector tốc độ là [−6,667; +6,667; +6,667; −6,667].
+3. Các thành phần tương ứng dọc thân triệt tiêu trong ánh xạ ngược, còn thành phần ngang cộng lại thành vy = 0,5 m/s.
+4. Vì omega = 0, heading giữ nguyên trong khi tọa độ thân dịch ngang. Hình bố trí bánh giúp kiểm dấu từng joint.
+
+**Dữ liệu cần đối chiếu** — Thế vector bánh vào MecanumController.body() và kiểm đầu ra (0; 0,5; 0).
+
+**Điều kiện của ví dụ** — Đây là tính toán động học lý tưởng theo quy ước của project. Tiếp xúc con lăn và trượt cần thí nghiệm riêng trên nền thực.
+
+
 ### Câu 06. Các hệ tọa độ và đơn vị được quy định thế nào?
 
-![Hình 2. Hệ world và body khi yaw bằng 90°](images/world_body_frames.svg)
+![Hình 2. Hệ world và body khi yaw bằng 90°](images/world_body_frames.png)
 
 **Hình 2. Hệ world và body khi yaw bằng 90°.** Trục màu xanh lam thuộc world, trục xanh lá thuộc body. Vector vận tốc world +x tương ứng body −y. Gốc hai hệ được đặt trùng để tập trung vào phép quay vector vận tốc.
 
@@ -202,20 +242,25 @@ Một vector có thành phần body (vx,vy) tương ứng vx lần vector trục
 
 Với ψ=90°, trục trước của robot hướng world +y. Muốn đi world +x, robot cần đi sang phải trong hệ thân, tức body vy âm. Điều này giúp kiểm dấu của công thức mà không cần nhớ máy móc ma trận. Xem [phần A.7](#10-suy-luan) cho biểu thức và liên hệ tích phân.
 
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+Robot quay thân yaw = 90°, yêu cầu vận tốc world (0,5; 0) m/s.
+
+1. cos(90°) = 0 và sin(90°) = 1. Phép quay world → body cho vx_body = 0, vy_body = −0,5.
+2. Thân robot đang hướng world +y. Đi world +x lúc này tương ứng đi về phía body −y.
+3. Với omega = 0 và r = 0,075 m, tốc độ bánh là [+6,667; −6,667; −6,667; +6,667] rad/s.
+4. Dashboard vẽ tọa độ world và đảo chiều y để bắc xuất hiện phía trên. Chuyển đổi màn hình này không đổi vận tốc vật lý.
+
+**Dữ liệu cần đối chiếu** — Dùng world_to_body(0.5, 0, pi/2), sau đó wheels() để kiểm hai ranh giới frame nối tiếp nhau.
+
+**Điều kiện của ví dụ** — Một vector đúng độ lớn nhưng sai frame sẽ làm sai hướng di chuyển. Luôn ghi đơn vị và thứ tự thành phần.
+
+
 ### Câu 07. Tính tốc độ bốn bánh từ vận tốc thân như thế nào?
 
 **Minh họa — Tính bánh từ vận tốc thân**
 
-```mermaid
-flowchart TD
-    N0["World velocity"]
-    N1["Quay vector sang body"]
-    N2["Thế vx, vy, omega vào ma trận"]
-    N3["Tốc độ FL, FR, RL, RR"]
-    N0 --> N1
-    N1 --> N2
-    N2 --> N3
-```
+![Luồng giải thích Câu 07, Tính tốc độ bốn bánh từ vận tốc thân như thế nào?](images/defense_q07_flow.png)
 
 **Ví dụ trọng tâm** — Body (0,5; 0; 0) với r=0,075 m cho cả bốn bánh 6,667 rad/s. Xem phần A cho nguồn gốc từng hệ số ma trận.
 
@@ -236,20 +281,25 @@ flowchart TD
 
 **Nguồn triển khai** gồm `MecanumController.wheels()` và khối `wheel_rates` trong `sysCall_actuation()`. [Công thức Python](../robot/mecanum_controller.py) · [Cấu hình](../config/robots.json) · [Công thức Lua đang chạy](../simulation/scripts/fleet_bridge.lua)
 
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+Chuyển động hỗn hợp body (vx; vy; omega) = (0,5; 0,2; 0,4), r = 0,075 m, k = 0,45 m.
+
+1. Phần quay đóng góp k × omega = 0,45 × 0,4 = 0,18 m/s vào từng biểu thức bánh.
+2. FL = (0,5 − 0,2 − 0,18)/0,075 = 1,600 rad/s. FR = (0,5 + 0,2 + 0,18)/0,075 = 11,733 rad/s.
+3. RL = (0,5 + 0,2 − 0,18)/0,075 = 6,933 rad/s. RR = (0,5 − 0,2 + 0,18)/0,075 = 6,400 rad/s.
+4. Bốn giá trị khác nhau vì mỗi bánh nhận tổ hợp đóng góp tịnh tiến và quay khác nhau.
+
+**Dữ liệu cần đối chiếu** — MecanumController.wheels(0.5, 0.2, 0.4) phải cho cùng kết quả trước khi làm tròn.
+
+**Điều kiện của ví dụ** — Ví dụ dùng vận tốc body. Đầu vào từ adapter là world nên cần đổi frame trước khi tính bánh.
+
+
 ### Câu 08. Khi robot chạy, các bánh có cùng tốc độ không?
 
 **Minh họa — Chọn chuyển động rồi tính bánh**
 
-```mermaid
-flowchart TD
-    N0["Chọn vx, vy, omega"]
-    N1["Cộng đóng góp từng thành phần"]
-    N2["Chia cho bán kính bánh"]
-    N3["Đọc dấu và độ lớn từng bánh"]
-    N0 --> N1
-    N1 --> N2
-    N2 --> N3
-```
+![Luồng giải thích Câu 08, Khi robot chạy, các bánh có cùng tốc độ không?](images/defense_q08_flow.png)
 
 **Ví dụ trọng tâm** — Body (0,5; 0,5; 0) cho [0; 13,333; 13,333; 0] rad/s. Tốc độ thân tổng là khoảng 0,707 m/s.
 
@@ -273,20 +323,25 @@ Bắt đầu từ ma trận ở Câu 07. Muốn chuyển động thuần theo m�
 
 Độ lớn vận tốc thân khi vx=vy=V là √2 V. Do đó V trong ví dụ đi chéo là từng thành phần, còn tốc độ tổng thể là √2 V. Nếu muốn tốc độ tổng bằng S theo góc α, chọn vx=S cosα và vy=S sinα trước khi tính bánh. Dấu âm biểu thị chiều quay theo quy ước joint đã chọn.
 
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+So chuyển động tiến và chéo với vx = 0,5 m/s, yaw rate bằng 0.
+
+1. Khi vy = 0, cả bốn bánh bằng 6,667 rad/s. Độ lớn vận tốc thân là 0,5 m/s.
+2. Khi tăng vy lên 0,5, FL và RR có tử số 0. FR và RL có tử số 1,0 m/s nên đạt 13,333 rad/s.
+3. Tốc độ thân chéo lúc này bằng sqrt(0,5² + 0,5²) = 0,7071 m/s.
+4. Muốn giữ tốc độ tổng 0,5 m/s khi đi chéo 45°, đặt vx = vy = 0,5/sqrt(2) ≈ 0,3536 m/s.
+
+**Dữ liệu cần đối chiếu** — Phân biệt vận tốc từng trục, độ lớn vận tốc thân và tốc độ góc từng bánh trong bảng tính.
+
+**Điều kiện của ví dụ** — Bánh có tốc độ 0 vẫn thuộc cấu hình động học đang xét. Phân tích lực và tiếp xúc thực cần mô hình tương ứng.
+
+
 ### Câu 09. Vì sao robot quay được? Làm sao quay đúng 90°?
 
 **Minh họa — Từ yaw rate đến góc quay**
 
-```mermaid
-flowchart TD
-    N0["Chọn omega theo thời gian"]
-    N1["Tích phân omega nhân dt"]
-    N2["Cộng vào yaw ban đầu"]
-    N3["Thu góc thân mới"]
-    N0 --> N1
-    N1 --> N2
-    N2 --> N3
-```
+![Luồng giải thích Câu 09, Vì sao robot quay được? Làm sao quay đúng 90°?](images/defense_q09_flow.png)
 
 **Ví dụ trọng tâm** — Với omega=π/4 rad/s giữ 2 s, góc tăng π/2 rad. Đây là ví dụ động học, timed demo hiện gửi yaw rate bằng 0.
 
@@ -305,20 +360,25 @@ Trong Lua, yaw được cập nhật bằng `yaw_next = yaw + command[3] × step
 
 **Nguồn triển khai** gồm `sysCall_actuation()` và `ParallelFleet._track()`. [Tích phân yaw](../simulation/scripts/fleet_bridge.lua) · [Lệnh timed](../fleet/parallel_fleet.py)
 
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+Ví dụ bridge quay thuần với omega = pi/4 rad/s trong 2 s, dt = 0,05 s.
+
+1. Có 2/0,05 = 40 bước tích phân. Mỗi bước tăng yaw thêm pi/4 × 0,05 ≈ 0,03927 rad.
+2. Tổng góc tăng 40 × 0,03927 ≈ pi/2, tương ứng 90°.
+3. Tốc độ bánh theo quy ước project là [−4,712; +4,712; −4,712; +4,712] rad/s.
+4. Để kiểm chiều quay, so dấu omega với thay đổi yaw thực trong snapshot, rồi kiểm joint tương ứng.
+
+**Dữ liệu cần đối chiếu** — Đây là bài tính quay ở mức bridge. Timed tracking hiện trả yaw_rate = 0 trong nhiệm vụ thông thường.
+
+**Điều kiện của ví dụ** — Bài tính omega × T giả thiết lệnh còn tươi và simulation có đủ 40 bước. Điều khiển đến góc đích cần phản hồi riêng.
+
+
 ### Câu 10. Robot rẽ tuyến 90° có đồng nghĩa thân xe quay 90° không?
 
 **Minh họa — Đổi hướng tịnh tiến khi giữ yaw**
 
-```mermaid
-flowchart TD
-    N0["Đoạn dọc: vx dương, vy bằng 0"]
-    N1["Nghỉ tại điểm nối"]
-    N2["Đoạn ngang: vx bằng 0, vy dương"]
-    N3["Yaw giữ nguyên khi omega bằng 0"]
-    N0 --> N1
-    N1 --> N2
-    N2 --> N3
-```
+![Luồng giải thích Câu 10, Robot rẽ tuyến 90° có đồng nghĩa thân xe quay 90° không?](images/defense_q10_flow.png)
 
 **Ví dụ trọng tâm** — Yaw=0, chuyển từ đi +x sang +y làm bộ dấu bánh đổi từ [+,+,+,+] sang [−,+,+,−].
 
@@ -334,20 +394,25 @@ Giả sử yaw=0 trong suốt nhiệm vụ. Trên đoạn đầu, lệnh body l�
 
 Muốn xác nhận robot quay thân, theo dõi yaw và yaw_rate. Độ cong của đường XY hoặc hình dạng tuyến trên dashboard chỉ mô tả đường tịnh tiến. Công thức liên hệ góc thân với thời gian là tích phân ω ở Câu 09.
 
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+Robot có route qua hai đoạn vuông góc và yaw ban đầu bằng 0.
+
+1. Trên đoạn world +x với v = 0,5 m/s, body cũng có (0,5; 0; 0), nên bốn bánh cùng dương.
+2. Trajectory rest-to-rest giảm vận tốc tham chiếu về 0 tại node nối hai đoạn.
+3. Trên đoạn world +y tiếp theo, body có (0; 0,5; 0), nên bánh chuyển sang [−,+,+,−].
+4. Cả hai đoạn đều có omega = 0. Đường XY rẽ 90° trong khi hướng thân vẫn giữ gần yaw ban đầu theo mô hình.
+
+**Dữ liệu cần đối chiếu** — Quan sát đồng thời polyline tuyến, mũi hướng thân và yaw trong pose để giải thích chuyển động.
+
+**Điều kiện của ví dụ** — Các nhiễu hoặc tác động ngoài mô hình có thể làm yaw thực khác. Controller góc khép kín cần được thiết kế nếu yêu cầu thay đổi.
+
+
 ### Câu 11. Có thể suy ra vận tốc thân từ tốc độ bánh không?
 
 **Minh họa — Kiểm tra hai chiều ánh xạ**
 
-```mermaid
-flowchart TD
-    N0["Vận tốc thân mong muốn"]
-    N1["wheels: tính bốn tốc độ bánh"]
-    N2["body: tổ hợp lại tốc độ bánh"]
-    N3["So với vận tốc thân ban đầu"]
-    N0 --> N1
-    N1 --> N2
-    N2 --> N3
-```
+![Luồng giải thích Câu 11, Có thể suy ra vận tốc thân từ tốc độ bánh không?](images/defense_q11_flow.png)
 
 **Ví dụ trọng tâm** — Bộ [−a,+a,+a,−a] cho vx=0, vy=ra và omega=0. Bánh đo thực có thể tạo phần dư do trượt hoặc sai số.
 
@@ -365,20 +430,25 @@ Hàm này khôi phục vận tốc trong mô hình bánh lý tưởng. Kiểm th
 
 **Nguồn triển khai** gồm `MecanumController.body()` và `FleetManager.update_localization()`. [Ánh xạ ngược](../robot/mecanum_controller.py) · [Nguồn localization](../fleet/fleet_manager.py)
 
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+Dùng bốn tốc độ bánh tính từ body (0,5; 0,2; 0,4) ở Câu 07.
+
+1. Tổng tốc độ bánh xấp xỉ 26,6667 rad/s. Nhân r/4 = 0,01875 cho vx = 0,5 m/s.
+2. Tổ hợp −FL + FR + RL − RR xấp xỉ 10,6667 rad/s. Nhân r/4 cho vy = 0,2 m/s.
+3. Tổ hợp −FL + FR − RL + RR = 9,6 rad/s. Nhân r/(4k) cho omega = 0,4 rad/s.
+4. Giữ các số chưa làm tròn trong chương trình để so round-trip với sai số số học nhỏ.
+
+**Dữ liệu cần đối chiếu** — Kiểm body(wheels(vx, vy, omega)) khôi phục ba thành phần ban đầu.
+
+**Điều kiện của ví dụ** — Phép khôi phục là quan hệ mô hình. Project chưa lấy encoder thực để xây odometry độc lập cho navigation.
+
+
 ### Câu 12. Trong CoppeliaSim, bánh xe tạo chuyển động thân bằng cách nào?
 
 **Minh họa — Một tick trong Lua**
 
-```mermaid
-flowchart TD
-    N0["apply lưu batch lệnh"]
-    N1["Kiểm tuổi lệnh ở actuation"]
-    N2["Tích phân vị trí và yaw"]
-    N3["Tính tốc độ và góc joint bánh"]
-    N0 --> N1
-    N1 --> N2
-    N2 --> N3
-```
+![Luồng giải thích Câu 12, Trong CoppeliaSim, bánh xe tạo chuyển động thân bằng cách nào?](images/defense_q12_flow.png)
 
 **Ví dụ trọng tâm** — vx=0,5 m/s trong dt=0,05 s làm x tăng 0,025 m. Bánh bán kính 0,075 m tăng góc khoảng 0,333 rad nếu đi thẳng.
 
@@ -402,20 +472,25 @@ Giả sử snapshot cho world pose (1,2,0), lệnh (0,5,0,0) theo thứ tự vx,
 
 Với r=0,075 m, bốn bánh có tốc độ 6,667 rad/s. Mỗi góc joint tăng khoảng 6,667×0,05=0,333 rad trong tick. Ví dụ cho thấy pose và hoạt ảnh bánh cùng được tính từ lệnh. Muốn kiểm chứng chuyển động phát sinh từ mô-men motor và tiếp xúc sàn, cần mô hình actuator/contact khác với luồng hiện tại.
 
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+Pose world ban đầu (1; 2; 0), lệnh (0,5; 0; 0), timestep 0,05 s.
+
+1. Lua tính dx = vx × dt = 0,025 m, dy = 0 và delta_yaw = 0.
+2. Pose tiếp theo trở thành (1,025; 2; 0). Đây là kết quả tích phân vận tốc lệnh.
+3. Bốn bánh ở 6,667 rad/s nên góc joint mỗi bánh tăng khoảng 0,3333 rad trong cùng bước.
+4. Nếu ngừng cập nhật lệnh trong khi simulation vẫn tiến, watchdog dùng simulation age để quyết định lúc đưa lệnh về zero.
+
+**Dữ liệu cần đối chiếu** — Theo apply(), sysCall_actuation(), setObjectPosition() và setJointPosition() trong FleetBridge.
+
+**Điều kiện của ví dụ** — Một bước này kiểm pose integration và wheel animation. Phép đo lực kéo, motor torque và ma sát cần mô hình vật lý khác.
+
+
 ### Câu 13. Kích thước robot ảnh hưởng tránh va chạm thế nào?
 
 **Minh họa — Từ footprint đến ngưỡng khoảng cách**
 
-```mermaid
-flowchart TD
-    N0["Footprint chữ nhật"]
-    N1["Bán kính bao các góc"]
-    N2["Cộng tracking envelope"]
-    N3["So khoảng cách hai tâm với tổng bán kính"]
-    N0 --> N1
-    N1 --> N2
-    N2 --> N3
-```
+![Luồng giải thích Câu 13, Kích thước robot ảnh hưởng tránh va chạm thế nào?](images/defense_q13_flow.png)
 
 **Ví dụ trọng tâm** — Footprint 0,6×0,5 m có bán kính góc 0,3905 m. Chọn r=0,4 m và envelope=0,08 m cho bán kính reservation 0,48 m.
 
@@ -431,6 +506,20 @@ Với chiều dài L và chiều rộng W, khoảng cách lớn nhất từ tâm
 
 Khoảng cách tâm hai đĩa phải ít nhất r1+r2 để chúng không chồng nhau. Khi dự trữ sai số tracking e cho mỗi robot, bán kính mỗi đĩa tăng thành r+e. Với demo, khoảng cách tâm cơ sở của hai đĩa reservation là 2×0,48=0,96 m trước khi thêm chord_error. Đây là khoảng cách tâm, cần phân biệt với khoảng trống giữa hai footprint.
 
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+Footprint 0,6 × 0,5 m, radius 0,4 m, tracking envelope interactive 0,08 m.
+
+1. Nửa kích thước là 0,3 và 0,25 m. Góc footprint cách tâm sqrt(0,3² + 0,25²) ≈ 0,390512 m.
+2. Radius 0,4 m bao footprint. Hai tâm cách 1,2 m cho pair gap hình tròn bằng 1,2 − 0,8 = 0,4 m.
+3. Planner dùng R = 0,4 + 0,08 = 0,48 m. Khoảng cách tâm cơ sở của hai reservation là 0,96 m.
+4. Với a_config = 0,8 và bước mẫu 0,1 s phase, chord_error = 0,002 m, nâng ngưỡng kế hoạch lên 0,962 m.
+
+**Dữ liệu cần đối chiếu** — So từng giá trị với footprint, radius_m, tracking_envelope_m và reservation_sample_s của cấu hình hiệu lực.
+
+**Điều kiện của ví dụ** — Pair gap hình tròn, khoảng cách tâm reservation và native collision dùng các định nghĩa hình học riêng.
+
+
 <a id="3-dieu-khien"></a>
 ## 3. Lập tuyến và điều khiển bám quỹ đạo
 
@@ -438,15 +527,7 @@ Khoảng cách tâm hai đĩa phải ít nhất r1+r2 để chúng không chồn
 
 **Minh họa — Vòng lặp A***
 
-```mermaid
-flowchart TD
-    A["Lấy node có f nhỏ nhất"] --> B{"Là goal?"}
-    B -->|Có| C["Truy parent và trả route"]
-    B -->|Chưa| D["Relax cạnh và cập nhật heap"]
-    D --> E{"Heap còn phần tử?"}
-    E -->|Có| A
-    E -->|Không| F["Báo không có đường"]
-```
+![Luồng giải thích Câu 14, Robot tìm đường bằng thuật toán nào?](images/defense_q14_flow.png)
 
 **Ví dụ trọng tâm** — Hai tuyến cùng nối S đến G dài 5 m và 7 m, nếu cùng khả dụng và không có tuyến khác thì tuyến 5 m là nghiệm ngắn nhất. Vòng lặp tiếp tục khi còn heap và chưa tìm thấy goal.
 
@@ -458,20 +539,25 @@ Thuật toán dùng heap ưu tiên và cập nhật chi phí tốt nhất đến
 
 **Nguồn triển khai** gồm `Graph`, `astar()` và `RobotAgent.assign()`. [Đồ thị](../planning/graph.py) · [A*](../planning/astar.py) · [Ghép tuyến nhiệm vụ](../robot/robot_agent.py)
 
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+Trên graph thực, tìm route Home_02 → Pickup_A, tức node MW.
+
+1. Home_02 → NC dài 1 m, NC → MC dài 4,5 m, MC → MW dài 7 m, tổng 12,5 m.
+2. Qua NW cũng có tổng 1 + 7 + 4,5 = 12,5 m. Hai lựa chọn có cùng tổng chiều dài.
+3. Khi xét một node, A* ưu tiên g + h. Khoảng cách thẳng từ Home_02 đến MW khoảng sqrt(7² + 5,5²) = 8,902 m là cận dưới.
+4. Node được mở rộng và parent được lưu theo heap. Tuyến cuối được dựng từ parent khi goal được lấy ra.
+
+**Dữ liệu cần đối chiếu** — Chạy astar(graph, 'Home_02', 'Pickup_A') và cộng chiều dài từng cạnh của kết quả.
+
+**Điều kiện của ví dụ** — Heuristic 8,902 m không phải một cạnh đi thẳng được phép. Robot phải theo các cạnh có trong graph.
+
+
 ### Câu 15. Lập đường đi, lập quỹ đạo và bám quỹ đạo khác nhau thế nào?
 
 **Minh họa — Mỗi tầng trả một loại dữ liệu**
 
-```mermaid
-flowchart TD
-    N0["A*: danh sách node"]
-    N1["Trajectory: vị trí theo phase"]
-    N2["Reservation: thời điểm xuất phát"]
-    N3["Tracking: vận tốc mỗi tick"]
-    N0 --> N1
-    N1 --> N2
-    N2 --> N3
-```
+![Luồng giải thích Câu 15, Lập đường đi, lập quỹ đạo và bám quỹ đạo khác nhau thế nào?](images/defense_q15_flow.png)
 
 **Ví dụ trọng tâm** — Một route có thể giữ nguyên trong khi departure bị dời để tránh robot khác. Route đổi và lịch đổi là hai kết quả riêng.
 
@@ -492,9 +578,23 @@ Giả sử graph có route H → A → B → H. A* trả danh sách node. Trajec
 
 Nếu đường không tồn tại, lỗi phát sinh ở routing. Nếu đường tồn tại nhưng chưa có slot phù hợp, robot có thể chờ planning. Nếu slot hợp lệ nhưng vị trí lệch quá xa, lỗi tracking xuất hiện lúc thực thi. Xác định tầng đang lỗi giúp tránh điều chỉnh sai tham số.
 
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+Hai lời gọi dùng cùng route Home_01 → MW → Home_01 nhưng departure khác nhau.
+
+1. Route là chuỗi node và giữ nguyên khi dời departure.
+2. Trajectory gắn mỗi đoạn với start/end phase và vị trí tham chiếu bậc năm, kể cả đoạn đứng phục vụ.
+3. Timed reservation có thể dời toàn plan thêm 0,5 s hoặc nhiều slot để tránh plan đã commit.
+4. Tracking lấy tham chiếu tại phase hiện hành và vị trí dự đoán để phát lệnh vận tốc của tick.
+
+**Dữ liệu cần đối chiếu** — Đọc route trong TASK_ASSIGN rồi start/end trong TIMED_GRANT. Cùng route có thể có nhiều lịch khả thi.
+
+**Điều kiện của ví dụ** — Kết quả tìm đường ngắn nhất chưa xác định lịch hoàn thành nhanh nhất khi nhiều robot dùng chung không gian.
+
+
 ### Câu 16. Quỹ đạo timed sử dụng công thức nào? Vì sao cần gia tốc và jerk?
 
-![Hình 3. Vị trí, vận tốc và gia tốc chuẩn hóa](images/quintic_profile.svg)
+![Hình 3. Vị trí, vận tốc và gia tốc chuẩn hóa](images/quintic_profile.png)
 
 **Hình 3. Vị trí, vận tốc và gia tốc chuẩn hóa.** Đọc từ trái sang phải để thấy quan hệ đạo hàm. Trục ngang là u trong [0,1]. Các đồ thị được tính từ đa thức trong code, với scale trục đứng riêng. Đây là đồ thị công thức, chưa phải telemetry của một run.
 
@@ -513,20 +613,25 @@ p(u) = p_start + s(u) × (p_end − p_start)
 
 **Nguồn triển khai** gồm `Segment.point()`, `Trajectory.__init__()` và `ParallelFleet._track()`. [Profile bậc năm](../planning/timed_trajectory.py) · [Giới hạn lệnh bám](../fleet/parallel_fleet.py)
 
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+Đoạn Home_01 → MW dài 1,1 m, tải 0 kg và motion override interactive.
+
+1. Ba giới hạn là v_lim = 2 m/s, a_lim = 0,8 m/s² và j_lim = 1,2 m/s³.
+2. Các cận thời lượng từ vận tốc, gia tốc và jerk lần lượt khoảng 1,03125 s, 3,98461 s và 4,79142 s phase.
+3. Lấy T bằng giá trị lớn nhất, 4,79142 s. Ở u = 0,5 thì s = 0,5, vị trí tham chiếu là trung điểm (−7,55; 0).
+4. Nếu departure bằng 0,5 thì đến trạm tại phase 5,29142. Service 1 s rồi trở về cho plan.end ≈ 11,08284.
+
+**Dữ liệu cần đối chiếu** — Đối chiếu một Segment.point() ở đầu, giữa và cuối đoạn với hình quintic và bảng thời gian Mục 11.
+
+**Điều kiện của ví dụ** — Các cận áp dụng cho tham chiếu theo phase. Lệnh bám và chuyển động mô phỏng cần được giám sát thêm.
+
+
 ### Câu 17. Robot tính lệnh vận tốc để bám như thế nào?
 
 **Minh họa — Bộ bám và các giới hạn**
 
-```mermaid
-flowchart TD
-    N0["Sai số reference trừ estimate"]
-    N1["Vận tốc tham chiếu cộng K nhân sai số"]
-    N2["Chặn norm vận tốc"]
-    N3["Chặn norm thay đổi vận tốc"]
-    N0 --> N1
-    N1 --> N2
-    N2 --> N3
-```
+![Luồng giải thích Câu 17, Robot tính lệnh vận tốc để bám như thế nào?](images/defense_q17_flow.png)
 
 **Ví dụ trọng tâm** — v_ref=0,5 m/s, e=0,1 m và K=0,8/s cho v_des=0,58 m/s trước giới hạn. Với v_old=0,5, a=0,64 và dt=0,05, lệnh tăng tối đa đến 0,532 m/s.
 
@@ -547,22 +652,23 @@ v_desired = (tracking_target − predicted) / dt
 
 **Nguồn triển khai** gồm `ParallelFleet.tick()`, `ParallelFleet._track()` và `Navigation.command()`. [Timed tracking](../fleet/parallel_fleet.py) · [Atomic navigation](../robot/navigation.py)
 
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+Ví dụ một trục có v_ref = 0,5 m/s, e = 0,1 m, gain = 0,8/s, v_old = 0,5 m/s.
+
+1. Trước giới hạn, v_desired = v_ref + K × e = 0,5 + 0,08 = 0,58 m/s.
+2. Với profile tải có a = 0,64 m/s² và dt = 0,05 s, độ tăng vận tốc tối đa là 0,032 m/s.
+3. Mục tiêu tăng 0,08 m/s vượt cận tick nên lệnh mới chỉ tăng tới 0,532 m/s trong ví dụ cùng hướng.
+4. Ở hai trục, code chặn norm vector delta_v. Cận của từng thành phần riêng lẻ không thay thế được cận vector.
+
+**Dữ liệu cần đối chiếu** — Tìm target, predicted, previous_velocity, velocity_delta và velocity_bound trong _track().
+
+**Điều kiện của ví dụ** — Ví dụ cùng hướng làm phép tính thành một trục. Khi đổi hướng phải dùng norm và tích vô hướng theo implementation.
+
+
 ### Câu 18. Khi nào được coi là đến trạm hoặc hoàn thành nhiệm vụ?
 
-```mermaid
-flowchart TD
-    Q[Task chờ trong scheduler] --> A[Agent rảnh nhận task]
-    A --> P[Tạo route và tìm timed plan]
-    P --> W[Chờ grant đúng task và token]
-    W --> N[Bám plan theo phase chung]
-    N --> S[Giữ vị trí tại đoạn service]
-    S --> N
-    N --> H[Cuối plan và về home]
-    H --> C{Trong tolerance và tốc độ dưới ngưỡng?}
-    C -->|Chưa| N
-    C -->|Đạt| F[finish ghi TASK_COMPLETED]
-    F --> I[IDLE và chờ task tiếp]
-```
+![Luồng giải thích Câu 18, Khi nào được coi là đến trạm hoặc hoàn thành nhiệm vụ?](images/defense_q18_flow.png)
 
 **Hình 5. Vòng đời nhiệm vụ timed ở mức khái niệm.** Sơ đồ mô tả nhánh hoàn thành bình thường. Các điều kiện lỗi và pause được giải thích riêng ở Câu 19 và 34. Service có thể xuất hiện nhiều lần theo danh sách trạm.
 
@@ -583,20 +689,25 @@ Trên đường, trạng thái có thể là NAVIGATING hoặc SERVICING tùy đ
 
 Ví dụ còn cách home 0,05 m nhưng vẫn chạy 0,2 m/s thì chưa đạt điều kiện tốc độ hoàn thành timed. Ngược lại, đứng yên giữa tuyến cũng chưa đạt điều kiện phase/home. Trong atomic, còn phải theo nhánh RELEASE và clearance riêng.
 
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+Timed plan đã hết phase, robot cách home 0,05 m, arrival_tolerance_m = 0,12 m.
+
+1. Nếu tốc độ còn 0,20 m/s, điều kiện home đạt nhưng điều kiện vận tốc dưới 0,03 m/s chưa đạt.
+2. Khi tốc độ xuống 0,02 m/s, phase >= plan.end và khoảng cách vẫn trong tolerance, nhánh timed gọi finish().
+3. finish ghi TASK_COMPLETED, lưu assigned/completed time, xóa task/token đang hoạt động và trả agent về IDLE.
+4. Timed bỏ plan hoàn tất để robot được xét như đang chiếm home. Atomic còn đi theo nhánh RELEASE với token và clearance.
+
+**Dữ liệu cần đối chiếu** — Đối chiếu điều kiện ghép trong ParallelFleet.tick() với event và dòng tương ứng trong tasks.csv.
+
+**Điều kiện của ví dụ** — Mốc kết thúc phục vụ tại A chỉ hoàn tất một đoạn service. Task còn yêu cầu hành trình trở về home.
+
+
 ### Câu 19. Nếu robot lệch đường thì xử lý thế nào?
 
 **Minh họa — Tracking envelope và lỗi đã chốt**
 
-```mermaid
-flowchart TD
-    N0["Tính khoảng cách predicted đến reference"]
-    N1["So với tracking envelope"]
-    N2["Vượt ngưỡng: chốt FAULT"]
-    N3["Phanh lệnh và giữ reservation"]
-    N0 --> N1
-    N1 --> N2
-    N2 --> N3
-```
+![Luồng giải thích Câu 19, Nếu robot lệch đường thì xử lý thế nào?](images/defense_q19_flow.png)
 
 **Ví dụ trọng tâm** — Sai số dự đoán 0,09 m vượt envelope demo 0,08 m. Evaluator còn kiểm riêng bằng truth.
 
@@ -612,6 +723,20 @@ Bộ điều khiển so predicted với reference để quyết định có ti�
 
 Khi vượt envelope, lần đầu `_fault()` lưu reason và đổi trạng thái toàn đội. Các lần gọi sau giữ lỗi đầu đã chốt. Lệnh phanh được tạo trong tick, còn reservation vẫn giữ. Việc kiểm tra lỗi phải bắt đầu từ timestamp và reason của FLEET_FAULT, sau đó đối chiếu age, uncertainty và tracking để xác định nguyên nhân.
 
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+Reference ở (2; 0), predicted ở (2,09; 0), envelope interactive 0,08 m.
+
+1. Sai số controller bằng 0,09 m, vượt 0,08 m nên timed fleet chốt TRACKING_ENVELOPE.
+2. Nếu predicted ở (2,02; 0) thì controller thấy sai số 0,02 m và vẫn có thể bám bình thường.
+3. Giả sử truth khi đó ở (2,10; 0), evaluator độc lập vẫn ghi vi phạm tracking vì sai số actual bằng 0,10 m.
+4. Sự khác nhau giữa estimate và truth giúp giải thích vì sao cần cả giám sát điều khiển và đánh giá độc lập.
+
+**Dữ liệu cần đối chiếu** — So FLEET_FAULT và reservation_violations với cùng timestamp/phase của reference.
+
+**Điều kiện của ví dụ** — Truth của evaluator phục vụ phép kiểm. Nó không được hồi tiếp để tự sửa predicted trong noisy localization.
+
+
 <a id="4-dinh-vi"></a>
 ## 4. Định vị và cảm biến
 
@@ -619,16 +744,7 @@ Khi vượt envelope, lần đầu `_fault()` lưu reason và đổi trạng th�
 
 **Minh họa — Đường đi của dữ liệu định vị**
 
-```mermaid
-flowchart TD
-    N0["Truth dùng sinh phép đo"]
-    N1["L1: nhiễu XY; L2-L3: range rồi giải XY"]
-    N2["Mẫu qua delay và kiểm hợp lệ"]
-    N3["Estimate cho navigation"]
-    N0 --> N1
-    N1 --> N2
-    N2 --> N3
-```
+![Luồng giải thích Câu 20, Định vị L0/L1/L2/L3 lấy vị trí robot từ đâu?](images/defense_q20_flow.png)
 
 **Ví dụ trọng tâm** — L2 sinh range đến anchor rồi ước lượng XY. L0 chọn truth tường minh, còn yaw trong mô hình UWB hiện lấy từ simulator.
 
@@ -654,20 +770,25 @@ Trong UWB simulator, yaw được lấy từ simulator. Vì vậy chất lượn
 
 Mẫu L2 có độ trễ 0,1 s không nhất thiết phản ánh vị trí tại tick hiện tại. Yaw vẫn đến từ simulator trong mô hình này. Khi nói “robot định vị bằng UWB”, cần nói rõ phần XY, chế độ thí nghiệm và giả thiết hướng thân.
 
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+Ví dụ minh họa truth XY = (1; 2) m, yaw = 0 và một mẫu L1 có nhiễu chọn (0,02; −0,03) m.
+
+1. L0 trả XY (1; 2) vì truth được chọn tường minh làm localization.
+2. L1 trả XY (1,02; 1,97) trong mẫu giả định này. Độ lớn nhiễu mẫu không tự bằng sigma của cấu hình.
+3. L2 dùng truth để sinh ranges tới anchors, rồi giải XY từ các ranges nhiễu. L3 thêm cơ chế bias/outlier vào các ranges.
+4. Mẫu được giao sau delay và mang timestamp. Yaw trong mọi UWB mode hiện lấy từ simulator.
+
+**Dữ liệu cần đối chiếu** — Theo đường tạo measurement_pose trong UWBSimulator.update() rồi update_localization() của fleet.
+
+**Điều kiện của ví dụ** — Vector nhiễu ở ví dụ được chọn để tính tay. Kết quả ngẫu nhiên thực cần seed và thứ tự gọi update.
+
+
 ### Câu 21. Tính vị trí từ khoảng cách UWB như thế nào?
 
 **Minh họa — Giải vị trí UWB**
 
-```mermaid
-flowchart TD
-    N0["Range 3D và độ cao tag"]
-    N1["Khử hạng độ cao và bình phương chưa biết"]
-    N2["Giải least squares tuyến tính"]
-    N3["Tinh chỉnh Gauss-Newton"]
-    N0 --> N1
-    N1 --> N2
-    N2 --> N3
-```
+![Luồng giải thích Câu 21, Tính vị trí từ khoảng cách UWB như thế nào?](images/defense_q21_flow.png)
 
 **Ví dụ trọng tâm** — Anchor XY (0,0),(4,0),(0,3) cùng độ cao tag và range √2,√10,√5 m cho vị trí (1,1) m.
 
@@ -685,20 +806,25 @@ Hàm khởi tạo yêu cầu ít nhất ba anchor hữu hạn và hình học XY
 
 **Nguồn triển khai** gồm `UWBSimulator.__init__()` và `UWBSimulator.multilaterate()`. [Giải multilateration](../localization/uwb_simulator.py) · [Anchor kho](../config/warehouse.json)
 
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+Ví dụ ba anchor XY (0;0), (4;0), (0;3), cùng độ cao tag, ranges sqrt(2), sqrt(10), sqrt(5) m.
+
+1. Viết ba phương trình bình phương khoảng cách. Trừ phương trình anchor đầu khỏi phương trình thứ hai để khử x² + y².
+2. Hệ thu được 8x = 8 và 6y = 6, cho nghiệm x = 1 m, y = 1 m.
+3. Thế lại ba khoảng cách thu sqrt(2), sqrt(10), sqrt(5), nên residual bằng 0 trong số học lý tưởng.
+4. Khi anchor và tag khác độ cao, code khử thêm (z_i − h)² trước khởi tạo tuyến tính rồi tinh chỉnh bằng range 3D.
+
+**Dữ liệu cần đối chiếu** — Chạy multilaterate() với bộ anchor tổng hợp này và kiểm XY gần (1;1).
+
+**Điều kiện của ví dụ** — Đây là hình học tổng hợp để giải tay. Anchor kho thực có tọa độ và độ cao riêng trong warehouse.json.
+
+
 ### Câu 22. Khi phép đo đến trễ, mất mẫu hoặc uncertainty cao thì sao?
 
 **Minh họa — Xử lý phép đo trễ**
 
-```mermaid
-flowchart TD
-    N0["Đọc timestamp và validity"]
-    N1["Dự đoán từ vận tốc lệnh"]
-    N2["Mẫu mới hợp lệ: bù trễ và blend"]
-    N3["Kiểm tuổi mẫu và uncertainty"]
-    N0 --> N1
-    N1 --> N2
-    N2 --> N3
-```
+![Luồng giải thích Câu 22, Khi phép đo đến trễ, mất mẫu hoặc uncertainty cao thì sao?](images/defense_q22_flow.png)
 
 **Ví dụ trọng tâm** — Tuổi mẫu 0,1 s và vận tốc 0,5 m/s cho phần bù vị trí 0,05 m nếu giả sử vận tốc gần hằng. Vi phạm chính sách dữ liệu có thể chốt fault.
 
@@ -712,17 +838,25 @@ Timed fleet dự đoán XY từ vận tốc lệnh. Khi có mẫu mới hợp l�
 
 **Nguồn triển khai** gồm `UWBSimulator.update()`, `ParallelFleet._localize()` và validation đầu vào localization. [Sinh/giao mẫu](../localization/uwb_simulator.py) · [Observer và fault](../fleet/parallel_fleet.py) · [Validation](../localization/validation.py)
 
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+Tại now = 10,1 s, mẫu đo lúc 10,0 s cho x = 1,0 m, vx = 0,5 m/s.
+
+1. Tuổi mẫu bằng 0,1 s. Bù trễ vận tốc gần hằng cho measured_current = 1,0 + 0,5 × 0,1 = 1,05 m.
+2. Giả sử predicted trước blend tại now là 1,02 m. Với gain L2 = 0,2, predicted mới bằng 1,02 + 0,2 × (1,05 − 1,02) = 1,026 m.
+3. seen lưu measured_s để cùng một mẫu được giữ qua nhiều tick không bị blend lặp như mẫu mới.
+4. Nếu không có mẫu mới đến now = 10,7 s thì age = 0,7 s, lớn hơn localization_timeout_s = 0,65 s và timed có thể chốt lỗi stale theo điều kiện code.
+
+**Dữ liệu cần đối chiếu** — Đọc measured_s, received_s, validity, uncertainty và predicted trước khi giải thích một lỗi định vị.
+
+**Điều kiện của ví dụ** — Bù theo vx hiện tại là xấp xỉ. Chuyển động thay đổi vận tốc trong thời gian trễ tạo sai số cần giám sát.
+
+
 ### Câu 23. RMSE định vị khác sai số bám quỹ đạo như thế nào?
 
 **Minh họa — Hai phép đo sai số**
 
-```mermaid
-flowchart TD
-    A["Sai số cần đánh giá"] --> B["Định vị: estimate so truth cùng lúc đo"]
-    A --> C["Tracking: vị trí so reference đúng phase"]
-    B --> D["RMSE qua các mẫu"]
-    C --> E["Tracking envelope và violation"]
-```
+![Luồng giải thích Câu 23, RMSE định vị khác sai số bám quỹ đạo như thế nào?](images/defense_q23_flow.png)
 
 **Ví dụ trọng tâm** — Hai sai số khoảng cách 0,03 m và 0,04 m cho RMSE≈0,0354 m. Sai số tracking lại so vị trí với reference tại phase tương ứng.
 
@@ -734,20 +868,25 @@ Sai số bám so vị trí robot với vị trí tham chiếu quỹ đạo tại
 
 **Nguồn triển khai** gồm `RunLogger.observe()` và `ParallelFleet.reservation_valid()`. [RMSE và metric](../tools/run_logger.py) · [Tracking evaluator](../fleet/parallel_fleet.py)
 
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+Hai mẫu có độ lớn sai số XY so truth cùng lúc đo lần lượt 0,03 m và 0,04 m.
+
+1. Bình phương hai sai số cho 0,0009 và 0,0016 m². Trung bình bằng 0,00125 m².
+2. Căn bậc hai cho RMSE ≈ 0,035355 m, tương ứng khoảng 3,54 cm.
+3. Nếu cùng một mẫu còn được hiển thị qua nhiều tick, logger dùng robot_id và measured_s để tránh đếm lặp nó.
+4. Tracking lại so vị trí với reference đúng phase. Reference 2,0 m và actual 2,1 m cho sai số bám 0,1 m bất kể RMSE trung bình nói trên.
+
+**Dữ liệu cần đối chiếu** — So localization_rmse_m với tracking envelope như hai phép đo có mốc tham chiếu và cách tổng hợp riêng.
+
+**Điều kiện của ví dụ** — RMSE nhỏ chưa bảo đảm mọi mẫu nhỏ. Cần xem ngoại lệ, age, validity và các violation của run.
+
+
 ### Câu 24. Robot cảm nhận vật cản bằng gì? Có tự tìm đường vòng không?
 
 **Minh họa — Từ sensing đến phản ứng**
 
-```mermaid
-flowchart TD
-    N0["Adapter đo gap theo hướng đi"]
-    N1["Bộ điều khiển tính giới hạn"]
-    N2["Giảm tốc hoặc dừng"]
-    N3["Tiếp tục khi điều kiện cho phép"]
-    N0 --> N1
-    N1 --> N2
-    N2 --> N3
-```
+![Luồng giải thích Câu 24, Robot cảm nhận vật cản bằng gì? Có tự tìm đường vòng không?](images/defense_q24_flow.png)
 
 **Ví dụ trọng tâm** — Vật cản xuất hiện làm gap giảm. Robot chờ rồi đi tiếp khi vật cản mất là hành vi phản ứng cục bộ. Route mới cần được xác nhận riêng trong log.
 
@@ -763,20 +902,30 @@ Sensing trả khoảng cách cục bộ theo hướng lệnh. Bộ điều khi�
 
 Ví dụ một vật cản xuất hiện giữa hành lang sau khi robot đã có plan. Local gap giảm, timed ACC giảm scale chung. Khi vật cản được bỏ và các điều kiện vẫn hợp lệ, phase có thể tiến lại. Quan sát robot chờ rồi đi tiếp chứng minh phản ứng với gap trong kịch bản đó. Muốn chứng minh tự tìm đường vòng, cần log thể hiện route đổi và thí nghiệm có tuyến thay thế.
 
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+Ví dụ hình học phẳng có robot tại (1;0), r = 0,4 m và obstacle trụ tại (3;0), radius = 0,35 m.
+
+1. Khoảng cách tâm bằng 2 m. Khoảng hở hai circle theo trục nối tâm là 2 − 0,4 − 0,35 = 1,25 m.
+2. Adapter sinh local gap theo hướng chuyển động, với bước quét hình học và cảm biến proximity có hướng phù hợp.
+3. Khi gap giảm, timed ACC hạ desired scale. Atomic safety có thể đưa lệnh về zero, còn vật cản khai báo đóng tài nguyên đối với yêu cầu mới.
+4. Quan sát route trong TASK_ASSIGN và plan trong TIMED_GRANT để biết tuyến có thay đổi hay chỉ chờ.
+
+**Dữ liệu cần đối chiếu** — Xem obstacle.radius_m, pose, hướng sensing và các event OBSTACLE_ON/OFF của cùng scenario.
+
+**Điều kiện của ví dụ** — 1,25 m là phép tính circle lý tưởng. Giá trị local gap còn phụ thuộc hướng, bước quét và cảm biến native.
+
+
 <a id="5-dieu-phoi"></a>
 ## 5. Điều phối đội robot
 
 ### Câu 25. Hai robot cùng đến giao lộ thì ai được đi trước?
 
+Ví dụ đầy đủ về hai robot cùng tới Pickup_A, với bản đồ tuyến, lịch trước và sau khi dời departure, nằm ở [Mục 11](#11-hai-robot-cung-den-tram).
+
 **Minh họa — Hai cách xử lý giao lộ**
 
-```mermaid
-flowchart TD
-    A{"Mode?"} -->|Atomic| B["Bundle và ưu tiên FIFO"]
-    A -->|Timed| C["Plan và departure không xung đột"]
-    B --> D["Thực thi theo quyền atomic"]
-    C --> E["Thực thi theo phase chung"]
-```
+![Luồng giải thích Câu 25, Hai robot cùng đến giao lộ thì ai được đi trước?](images/defense_q25_flow.png)
 
 **Ví dụ trọng tâm** — A và B cùng cần X1. Atomic cho một bundle giữ X1, timed có thể đặt hai lần đi qua ở hai khoảng phase phù hợp. Hai nhánh thể hiện hai cơ chế điều phối riêng.
 
@@ -794,20 +943,25 @@ Timed có plan A đi qua vùng chung tại một khoảng phase. Search của B 
 
 Trong code timed, `_assign()` duyệt agents và commit plan theo trình tự triển khai. Để giải thích một lần chạy cụ thể, đọc TIMED_GRANT và các start/end phase thay vì suy ra ưu tiên từ khoảng cách nhìn trên hình.
 
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+Dùng hai robot tới Pickup_A ở Mục 11, cùng yêu cầu departure tại phase 0,5 s.
+
+1. Khi service_s = 1, robot 01 phục vụ 5,291–6,291, robot 02 phục vụ 23,253–24,253 s phase.
+2. Hai plan được chấp nhận với cùng departure 0,5 vì kiểm tra toàn hành trình đủ khoảng cách.
+3. Khi service_s = 20, departure ban đầu làm hai lần phục vụ chồng nhau. Robot 02 được dịch tới departure 7,0.
+4. Robot 02 vẫn khởi hành trong lúc robot 01 ở A, rồi tới A khi robot 01 đã rời đủ xa.
+
+**Dữ liệu cần đối chiếu** — Đối chiếu hình bản đồ và biểu đồ lịch Mục 11, cùng thứ tự commit plan.
+
+**Điều kiện của ví dụ** — Các số là kế hoạch offline của đúng hai robot và cấu hình đã nêu. Robot thứ ba hoặc submit khác thời điểm có thể đổi lịch.
+
+
 ### Câu 26. Atomic reservation giữ và giải phóng tài nguyên thế nào?
 
 **Minh họa — Điều kiện release atomic**
 
-```mermaid
-flowchart TD
-    N0["Tìm đúng owner và token"]
-    N1["Kiểm clearance được xác nhận"]
-    N2["Kiểm tài nguyên không BLOCKED"]
-    N3["Xóa bundle nếu đủ điều kiện"]
-    N0 --> N1
-    N1 --> N2
-    N2 --> N3
-```
+![Luồng giải thích Câu 26, Atomic reservation giữ và giải phóng tài nguyên thế nào?](images/defense_q26_flow.png)
 
 **Ví dụ trọng tâm** — A đang giữ token A:2. RELEASE cũ A:1 không khớp nên không giải phóng bundle hiện tại.
 
@@ -827,9 +981,23 @@ Quy trình release gồm xác định các tài nguyên khớp owner/token, ki�
 
 All-or-nothing acquire kiểm toàn bộ tài nguyên trước khi ghi quyền. Khi một tài nguyên bận, robot không nhận phần còn lại của bundle, nhờ đó tránh giữ một phần trong lúc chờ phần khác.
 
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+Ví dụ atomic, AMR_01 đang giữ bundle với token AMR_01:2.
+
+1. RELEASE mang token AMR_01:1 tìm không thấy tập quyền hiện hành khớp owner/token nên trả False.
+2. RELEASE đúng token nhưng clear=False cũng trả False và giữ nguyên quyền.
+3. Khi token đúng, clear=True và không có tài nguyên BLOCKED trong bundle, release xóa quyền và trả True.
+4. Gọi lại cùng RELEASE sau khi đã xóa trả False vì không còn tài nguyên khớp.
+
+**Dữ liệu cần đối chiếu** — Chụp bảng resources trước/sau từng lời gọi để thấy stale message không làm mất quyền mới.
+
+**Điều kiện của ví dụ** — clear do fleet tính từ localization và trạng thái hành trình. HTTP client không tự xác nhận clearance bằng một cờ tùy ý.
+
+
 ### Câu 27. Timed reservation kiểm tra xung đột thế nào, kể cả giữa hai mẫu?
 
-![Hình 4. Hai robot giao nhau giữa hai mẫu](images/between_sample_conflict.svg)
+![Hình 4. Hai robot giao nhau giữa hai mẫu](images/between_sample_conflict.png)
 
 **Hình 4. Hai robot giao nhau giữa hai mẫu.** Theo robot A màu xanh lam từ trái sang phải và robot B xanh lá theo chiều ngược lại. Hai mẫu đầu/cuối có khoảng cách tâm 1 m, nhưng khoảng giữa đạt 0. Ví dụ tổng hợp dùng để giải thích swept_minimum.
 
@@ -843,20 +1011,25 @@ Quỹ đạo được lấy mẫu trên lưới thời gian chung. `swept_minimu
 
 **Nguồn triển khai** gồm `swept_minimum()`, `TimedReservations.search()/commit()` và `ParallelFleet._assign()`. [Kiểm tra xung đột](../planning/timed_trajectory.py) · [Commit theo tick](../fleet/parallel_fleet.py) · [Test giữa mẫu](../tests/test_parallel.py)
 
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+Hai mẫu đầu có A = (−0,5;0), B = (0,5;0). Hai mẫu cuối đổi vị trí cho nhau.
+
+1. Khoảng cách ở cả đầu và cuối khoảng đều bằng 1 m. Vị trí tương đối ban đầu r0 = (−1;0).
+2. Thay đổi tương đối delta_r = (2;0), nên lambda* = −(−1 × 2)/4 = 0,5.
+3. Tại lambda = 0,5, r0 + lambda × delta_r = (0;0), khoảng cách nhỏ nhất bằng 0 và ứng viên bị loại.
+4. Ví dụ chỉ ra vì sao kiểm riêng đầu/cuối khoảng có thể bỏ sót một lần giao nhau.
+
+**Dữ liệu cần đối chiếu** — Chạy swept_minimum() với hai mảng hai điểm trên, rồi so với khoảng cách ở endpoints.
+
+**Điều kiện của ví dụ** — Quỹ đạo thật là bậc năm. Implementation dùng các đoạn nội suy và thêm chord_error theo giả thiết gia tốc.
+
+
 ### Câu 28. Nếu một robot chạy chậm, vì sao cả đội có thể chậm theo?
 
 **Minh họa — Scale chung của đội**
 
-```mermaid
-flowchart TD
-    N0["ACC, grant, pause và planning"]
-    N1["Lấy desired scale chung"]
-    N2["Giới hạn thay đổi scale"]
-    N3["Tiến phase và cập nhật mọi reference"]
-    N0 --> N1
-    N1 --> N2
-    N2 --> N3
-```
+![Luồng giải thích Câu 28, Nếu một robot chạy chậm, vì sao cả đội có thể chậm theo?](images/defense_q28_flow.png)
 
 **Ví dụ trọng tâm** — Scale=0,5 giữ trong 4 s simulation làm phase tiến 2 s. Mọi plan cùng dùng phase này.
 
@@ -876,15 +1049,25 @@ Ba đồng hồ cần phân biệt là simulation time cho sensing/watchdog, pha
 
 **Nguồn triển khai** gồm `ParallelFleet.tick()`, `ParallelFleet.set_paused()` và vòng lặp runner. [Phase clock](../fleet/parallel_fleet.py) · [Realtime runner](../main.py)
 
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+Scale chung rho = 0,5 giữ trong 4 s simulation.
+
+1. Với dt = 0,05 s, mỗi tick phase tiến 0,025 s. Sau 80 tick, phase tiến tổng cộng 2 s.
+2. Mọi robot lấy reference tại cùng phase này, nên quan hệ giữa các plan cùng thay đổi theo tiến độ chung.
+3. Nếu bắt đầu giảm rho từ 0,6 với slew 0,15/s, mô hình liên tục cần 4 s để về 0.
+4. Diện tích dưới đường rho giảm tuyến tính là 0,6 × 4/2 = 1,2 s phase. Euler theo tick cho số gần giá trị liên tục này.
+
+**Dữ liệu cần đối chiếu** — Đọc time_s, phase_s và time_scale cùng một snapshot để phân biệt ba đại lượng.
+
+**Điều kiện của ví dụ** — Phase đứng không đồng nghĩa simulation time đứng. Timestamp cảm biến và watchdog tiếp tục theo simulation.
+
+
 ### Câu 29. Hệ thống xử lý deadlock và starvation thế nào?
 
 **Minh họa — Chu trình chờ trong ví dụ deadlock**
 
-```mermaid
-flowchart LR
-    A["A giữ X, chờ Y"] -->|Y do B giữ| B["B giữ Y, chờ X"]
-    B -->|X do A giữ| A
-```
+![Luồng giải thích Câu 29, Hệ thống xử lý deadlock và starvation thế nào?](images/defense_q29_flow.png)
 
 **Ví dụ trọng tâm** — Ví dụ tạo chu trình A→B→A. Atomic acquire toàn bundle trước khi chạy giúp tránh giữ một phần rồi chờ phần còn lại.
 
@@ -902,20 +1085,25 @@ Starvation là một yêu cầu liên tục mất lượt dù hệ thống khác
 
 Nếu owner bị BLOCKED và không thể release, FIFO vẫn không thể tạo tài nguyên rảnh. Phân biệt chờ do chính sách thứ tự với chờ do lỗi tài nguyên khi đọc event WAIT, HEARTBEAT_TIMEOUT và trạng thái BLOCKED.
 
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+Ví dụ deadlock có A giữ X chờ Y, B giữ Y chờ X.
+
+1. Đồ thị wait-for có A → B vì Y do B giữ và B → A vì X do A giữ. Hai cạnh tạo chu trình.
+2. Atomic bundle yêu cầu lấy toàn bộ X và Y trước khi đi, nên yêu cầu thất bại không giữ riêng một phần.
+3. Với FIFO, yêu cầu cũ có tài nguyên giao nhau giữ ưu tiên qua các lần retry bằng timestamp ban đầu.
+4. Nếu owner chuyển BLOCKED do lỗi, tài nguyên vẫn được giữ và các yêu cầu sau có thể phải chờ đến khi xử lý lỗi.
+
+**Dữ liệu cần đối chiếu** — Dùng wait_cycles() cho chu trình tổng hợp và theo dõi tài nguyên do acquire thất bại có được ghi một phần hay không.
+
+**Điều kiện của ví dụ** — Phòng deadlock do cấp một phần và chẩn đoán cycle chưa chứng minh robot thực hiện maneuver phục hồi trên scene.
+
+
 ### Câu 30. Gói cấp quyền đến muộn, trùng hoặc heartbeat mất thì sao?
 
 **Minh họa — Kiểm thông điệp cấp quyền timed**
 
-```mermaid
-flowchart TD
-    N0["Nhận TRAJECTORY_GRANT"]
-    N1["So task ID hiện tại"]
-    N2["So token hiện tại"]
-    N3["Chỉ khớp cả hai mới ready"]
-    N0 --> N1
-    N1 --> N2
-    N2 --> N3
-```
+![Luồng giải thích Câu 30, Gói cấp quyền đến muộn, trùng hoặc heartbeat mất thì sao?](images/defense_q30_flow.png)
 
 **Ví dụ trọng tâm** — Grant T1 đến lúc robot đang thực hiện T2 bị bỏ qua. Heartbeat cũ cũng không làm lùi last_heartbeat vì code lấy max.
 
@@ -933,6 +1121,20 @@ Với heartbeat, nếu đã ghi thời điểm 10,0 s rồi nhận gói cũ 9,7 
 
 Grant retry làm tăng khả năng giao thành công khi có loss nhưng không tự tạo bảo đảm giao trong thời hạn với mọi cấu hình loss. Điều kiện readiness và timeout/fault quyết định phản ứng nếu liên lạc tiếp tục thiếu.
 
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+Task hiện tại là T2 và token AMR_01:T2. Một TRAJECTORY_GRANT cho T1 đến muộn.
+
+1. So task_id trước, T1 khác T2 nên grant cũ không thêm robot vào ready.
+2. Ngay cả task ID trùng, token còn phải khớp token hiện tại và token hiện tại phải khác None.
+3. Heartbeat có timestamp 9,7 s đến sau khi đã ghi 10,0 s thì last_heartbeat vẫn là 10,0 nhờ phép max.
+4. Tại now = 10,8 s, tuổi heartbeat là 0,8 s, vượt timeout cơ sở 0,7 s và timed chốt lỗi nếu điều kiện kiểm được thực thi.
+
+**Dữ liệu cần đối chiếu** — Đọc task, token, ready, last_heartbeat và reason lỗi tại tick tương ứng.
+
+**Điều kiện của ví dụ** — Grant được retry theo simulation time. Loss tùy ý chưa cho bảo đảm mọi grant sẽ đến trong hạn.
+
+
 <a id="6-tai-trong"></a>
 ## 6. Tải trọng, khoảng cách và dừng
 
@@ -940,16 +1142,7 @@ Grant retry làm tăng khả năng giao thành công khi có loss nhưng không 
 
 **Minh họa — Từ payload đến profile**
 
-```mermaid
-flowchart TD
-    N0["Tổng khối lượng m_empty cộng payload"]
-    N1["Tính F chia m và giới hạn ma sát"]
-    N2["Lấy min với trần cấu hình"]
-    N3["Áp dụng cho trajectory và tracking"]
-    N0 --> N1
-    N1 --> N2
-    N2 --> N3
-```
+![Luồng giải thích Câu 31, Tải trọng làm thay đổi chuyển động như thế nào?](images/defense_q31_flow.png)
 
 **Ví dụ trọng tâm** — m=1250 kg, F_drive=800 N cho 0,64 m/s². F_brake=700 N cho 0,56 m/s² trước các cận còn lại.
 
@@ -969,9 +1162,23 @@ Trong demo, trần không tải được ghi đè thành `2 m/s`, có tải ch�
 
 **Nguồn triển khai** gồm `limits()` và `ParallelFleet._assign()`. [Profile tải](../robot/motion_profile.py) · [Cấu hình cơ sở](../config/robots.json) · [Ghi đè demo](../config/scenarios/demo.json) · [Áp dụng profile](../fleet/parallel_fleet.py)
 
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+Dùng motion config hiện tại, max_speed override 2 m/s và payload 0, 1000, 1500 kg.
+
+1. Payload 0 cho mass 250 kg, acceleration 0,8 m/s², service brake 0,6 m/s² và emergency brake 1,0 m/s².
+2. Payload 1000 cho mass 1250 kg. Các cận tương ứng là 0,64, 0,56 và 0,96 m/s².
+3. Payload 1500 cho mass 1750 kg. Các cận tương ứng xấp xỉ 0,4571, 0,4 và 0,6857 m/s².
+4. Speed cap không tải là 2,0 m/s trong ví dụ, có tải là min(2,0;1,5) = 1,5 m/s.
+
+**Dữ liệu cần đối chiếu** — Gọi limits(config, payload) sau khi áp dụng scenario overrides, rồi so các cận với lực/mass và friction cap.
+
+**Điều kiện của ví dụ** — Payload trong mô hình đổi profile nhưng footprint vẫn lấy từ cấu hình robot. Chưa có số đo lực/phanh xe thật trong ví dụ.
+
+
 ### Câu 32. Khoảng cách an toàn được tính thế nào? Gap khác D safety ra sao?
 
-![D safety gồm phản ứng, phanh và margin](images/safety_distance.svg)
+![D safety gồm phản ứng, phanh và margin](images/safety_distance.png)
 
 **Đọc hình** — Gap là khoảng trống đang có. D safety là tổng ba đoạn cần dự trữ theo mô hình. Ví dụ dùng giảm tốc coordination của timed ACC.
 
@@ -991,20 +1198,25 @@ Ví dụ minh họa `v=1 m/s`, `T=0,25 s`, `M=0,10 m`, `b=0,12 m/s²` cho `D≈4
 
 **Nguồn triển khai** gồm `stopping_distance()`, `AdaptiveCruise.evaluate()` và call site trong `ParallelFleet.tick()`. [Công thức dừng](../robot/motion_profile.py) · [ACC](../robot/adaptive_cruise.py) · [Giảm tốc coordination](../fleet/parallel_fleet.py)
 
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+Ví dụ timed ACC có v = 1 m/s, reaction 0,25 s, margin 0,10 m và b = 0,12 m/s².
+
+1. Phản ứng tiêu thụ v × T = 0,25 m. Thành phần phanh là v²/(2b) = 4,1667 m.
+2. Cộng margin cho D safety ≈ 0,10 + 0,25 + 4,1667 = 4,5167 m.
+3. Nếu gap đang có là 2 m, gap nhỏ hơn D safety cho vận tốc 1 m/s nên cần hạ giới hạn chuyển động theo mô hình.
+4. Giữ các thông số khác nhưng v = 0,5 cho D ≈ 0,10 + 0,125 + 1,0417 = 1,2667 m.
+
+**Dữ liệu cần đối chiếu** — Phải lấy b từ call site ACC, trong timed đang là coordination_deceleration_mps2.
+
+**Điều kiện của ví dụ** — Margin 0,10 là giá trị chọn cho ví dụ. Margin runtime còn xét cấu hình và uncertainty của robot.
+
+
 ### Câu 33. Gap giảm thì robot tự giảm tốc như thế nào?
 
 **Minh họa — Từ gap đến nhịp điều phối**
 
-```mermaid
-flowchart TD
-    N0["Local gap và peer gap"]
-    N1["safe_speed đảo công thức dừng"]
-    N2["So với tốc độ reference"]
-    N3["Giới hạn scale chung"]
-    N0 --> N1
-    N1 --> N2
-    N2 --> N3
-```
+![Luồng giải thích Câu 33, Gap giảm thì robot tự giảm tốc như thế nào?](images/defense_q33_flow.png)
 
 **Ví dụ trọng tâm** — Gap=2 m, M=0,1 m, T=0,25 s, b=0,12 m/s² cho v_safe≈0,646 m/s. Reference 1 m/s cho cận scale khoảng 0,646 trước slew.
 
@@ -1022,17 +1234,25 @@ v_safe = max(0, sqrt((bT)² + 2b × max(0, gap − M)) − bT)
 
 **Nguồn triển khai** gồm `safe_speed()`, `AdaptiveCruise.evaluate()` và `ParallelFleet.tick()`. [Vận tốc cho phép](../robot/motion_profile.py) · [Hành lang và leader](../robot/adaptive_cruise.py) · [Áp dụng scale](../fleet/parallel_fleet.py)
 
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+Gap 2 m, margin 0,10 m, reaction 0,25 s, b = 0,12 m/s² và reference speed 1 m/s.
+
+1. bT = 0,03 m/s. Biểu thức dưới căn là 0,03² + 2 × 0,12 × 1,9 = 0,4569.
+2. v_safe = sqrt(0,4569) − 0,03 ≈ 0,645944 m/s, nên cận scale từ phép tính này khoảng 0,645944.
+3. Nếu scale hiện tại bằng 1 và dt = 0,05, slew 0,15/s cho mức giảm tối đa 0,0075 mỗi tick.
+4. Tick đầu scale có thể giảm tới 0,9925 theo slew, sau đó tiếp tục về desired scale nếu điều kiện giữ nguyên.
+
+**Dữ liệu cần đối chiếu** — So speed_limit_mps, time_scale và timestep để thấy khác biệt giữa giới hạn mong muốn và đáp ứng từng tick.
+
+**Điều kiện của ví dụ** — Leader, uncertainty và age có thể làm giới hạn chặt hơn. Cần xem toàn bộ evaluate() để giải thích run thực.
+
+
 ### Câu 34. Pause, FAULT và mất toàn bộ controller khác nhau thế nào?
 
 **Minh họa — Ba đường tác động đến dừng**
 
-```mermaid
-flowchart TD
-    A["Yêu cầu hoặc sự kiện"] --> B["Pause: giảm scale theo slew"]
-    A --> C["Resume: tăng scale nếu hợp lệ"]
-    A --> D["FAULT: chốt lỗi và phanh lệnh"]
-    A --> E["Lua watchdog: zero lệnh quá tuổi"]
-```
+![Luồng giải thích Câu 34, Pause, FAULT và mất toàn bộ controller khác nhau thế nào?](images/defense_q34_flow.png)
 
 **Ví dụ trọng tâm** — Bốn nhánh là các hành vi riêng. Resume có thể được APPLIED nhưng fleet vẫn FAULT vì cờ pause và lỗi đã chốt là hai trạng thái riêng.
 
@@ -1053,23 +1273,26 @@ HTTP pause được enqueue rồi `drain()` gọi `set_paused(True)`. Tick đặ
 
 Resume đổi cờ paused về False. Nếu sensor, planning, grant và fault cho phép, desired_scale tăng lại. Khi fault đã chốt, nhánh fault vẫn áp dụng dù cờ paused đã đổi. Do vậy có thể thấy receipt APPLIED cho lệnh resume trong khi fleet vẫn FAULT, vì receipt xác nhận áp dụng cờ vận hành.
 
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+Ví dụ timed có payload 1000 kg, v_old = 1 m/s và emergency_brake = 0,96 m/s².
+
+1. Khi FAULT đã chốt, scale về 0. Nhánh phanh giảm norm vận tốc lệnh tối đa 0,96 × 0,05 = 0,048 m/s mỗi tick.
+2. Nếu giữ cùng profile, tick đầu còn 0,952 m/s và khoảng 21 tick thì lệnh đạt 0 theo phép chặn của code.
+3. Pause dùng slew của phase. Resume đổi cờ paused, còn fault_reason đã chốt vẫn ngăn thực thi bình thường.
+4. Lua watchdog dùng command age theo simulation time. Nếu Python mất khi simulation không tiến, tuổi lệnh cũng đứng cho tới lúc simulation tiến lại.
+
+**Dữ liệu cần đối chiếu** — Đọc reason, scale, norm command và reservation trước/sau Pause, Resume hoặc FAULT.
+
+**Điều kiện của ví dụ** — Quá trình phanh vẫn có chuyển động. Timed planner hiện chưa dành reachable braking tubes cho mọi tình huống fault.
+
+
 <a id="7-giao-tiep"></a>
 ## 7. Server, giao thức và luồng thực thi
 
 ### Câu 35. Khi bấm Giao nhiệm vụ, lệnh đi qua những đâu?
 
-```mermaid
-flowchart TD
-    A[Trình duyệt] -->|HTTP POST JSON| B[HTTP handler]
-    B --> C[Hàng đợi lệnh]
-    C --> D[Dashboard.drain trên simulation thread]
-    D --> E[ParallelFleet.submit và scheduler]
-    E --> F[A* và timed reservation]
-    F --> G[Bộ bám tạo vận tốc world]
-    G --> H[CoppeliaSimAdapter.step]
-    H -->|ZeroMQ Remote API| I[FleetBridge.apply]
-    I --> J[sysCall_actuation cập nhật pose và bánh]
-```
+![Luồng giải thích Câu 35, Khi bấm Giao nhiệm vụ, lệnh đi qua những đâu?](images/defense_q35_flow.png)
 
 `main.run()` đọc snapshot, drain lệnh đầu tick, cập nhật fleet, ghi đánh giá và công bố snapshot dashboard, rồi gửi lệnh/tiến bước qua adapter. UI tiếp tục polling để nhận trạng thái mới. Một lần gửi HTTP có thể thành công ở bước xếp hàng nhưng bị từ chối khi áp dụng nếu task không hợp lệ với trạng thái fleet lúc đó.
 
@@ -1083,16 +1306,25 @@ Sau đó agent rảnh lấy task, tạo route, search plan, commit và chờ gra
 
 Task ID theo nhiệm vụ, command_id theo lần gửi HTTP và token theo quyền thực thi. Ba định danh có vòng đời và mục đích riêng.
 
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+Người dùng gửi task JOB-001 cho AMR_01, stops=[Pickup_A], payload_kg=600.
+
+1. JavaScript gửi JSON qua POST /api/tasks. HTTP handler kiểm body, content type, origin và sức chứa queue.
+2. Khi enqueue thành công, server trả HTTP 202 cùng command_id và status QUEUED.
+3. Ở drain tiếp theo, simulation thread gọi fleet.submit(). Nếu task hợp lệ, receipt chuyển APPLIED và task vào scheduler.
+4. Scheduler, planner, grant và tracking tiếp tục sau đó. Task chỉ hoàn tất khi fleet ghi TASK_COMPLETED theo hợp đồng đi/về.
+
+**Dữ liệu cần đối chiếu** — Theo command_id trong receipts để kiểm lệnh HTTP, rồi theo task ID JOB-001 trong events để kiểm nhiệm vụ.
+
+**Điều kiện của ví dụ** — Command ID và task ID có hai vai trò khác nhau. Mỗi thao tác đã APPLIED còn có thể gặp chờ hoặc lỗi khi thực thi.
+
+
 ### Câu 36. Project dùng giao thức gì? Vì sao có HTTP và ZeroMQ?
 
 **Minh họa — Các kết nối của hệ thống**
 
-```mermaid
-flowchart LR
-    A["Browser"] <-->|HTTP JSON| B["Dashboard và Fleet Python"]
-    B <-->|ZeroMQ RPC| C["CoppeliaSim"]
-    B --> D["Transport event giả lập nội bộ"]
-```
+![Luồng giải thích Câu 36, Project dùng giao thức gì? Vì sao có HTTP và ZeroMQ?](images/defense_q36_flow.png)
 
 **Ví dụ trọng tâm** — Gửi task dùng HTTP POST. Python điều khiển CoppeliaSim bằng ZeroMQ Remote API. Transport nội bộ giả lập impairment cho sự kiện điều phối.
 
@@ -1116,20 +1348,25 @@ Ví dụ chọn tải 600 kg rồi bấm nút tạo một HTTP POST có JSON. Sa
 
 Cổng xác định dịch vụ trên máy. `127.0.0.1` là loopback của chính máy chạy. Khi truy cập từ một máy khác, địa chỉ đó chỉ về máy truy cập, nên workflow triển khai từ xa cần cấu hình mạng và kiểm soát truy cập riêng.
 
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+So nhịp dashboard polling 500 ms với timestep simulation 0,05 s khi chạy gần thời gian thực.
+
+1. 500 ms tương ứng khoảng 10 bước simulation nếu mỗi bước thực hiện trong 50 ms wall-clock.
+2. HTTP nhận yêu cầu người dùng và gửi snapshot. Lệnh actuation giữa Python và simulator đi qua ZeroMQ RPC.
+3. Transport loss/delay/duplicate trong Python áp dụng cho message điều phối của thí nghiệm và có simulation timestamp.
+4. Ba đường dữ liệu có vai trò và đồng hồ riêng. Thay polling của browser không trực tiếp đổi dt_s của simulator.
+
+**Dữ liệu cần đối chiếu** — Theo fetch() trong app.js, RemoteAPIClient trong adapter và bus.send()/receive() trong fleet.
+
+**Điều kiện của ví dụ** — Tỷ lệ 10 tick là ví dụ khi tốc độ chạy gần realtime. Tải máy và chế độ không realtime thay đổi tỷ lệ wall-clock này.
+
+
 ### Câu 37. Các API và trạng thái phản hồi có nghĩa gì?
 
 **Minh họa — Vòng đời receipt HTTP**
 
-```mermaid
-flowchart TD
-    N0["Request được kiểm và enqueue"]
-    N1["202: QUEUED"]
-    N2["drain gọi submit hoặc pause"]
-    N3["APPLIED hoặc REJECTED"]
-    N0 --> N1
-    N1 --> N2
-    N2 --> N3
-```
+![Luồng giải thích Câu 37, Các API và trạng thái phản hồi có nghĩa gì?](images/defense_q37_flow.png)
 
 **Ví dụ trọng tâm** — APPLIED cho task hợp lệ chỉ xác nhận đã áp dụng việc nhận task. TASK_COMPLETED xuất hiện sau quá trình thực hiện và trở về home.
 
@@ -1168,20 +1405,25 @@ Backend còn kiểm robot tồn tại, ID duy nhất, danh sách 1–12 trạm �
 
 Nếu người dùng gửi lại cùng task ID sau khi task trước đã được chấp nhận, `task_ids` dùng để từ chối trùng. Command_id mới không làm task ID cũ trở thành hợp lệ. Đọc receipt giúp phân biệt lỗi truyền request với từ chối nghiệp vụ.
 
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+Gửi hai HTTP request có command_id khác nhau nhưng cùng task ID JOB-001.
+
+1. Request đầu có thể được HTTP enqueue với QUEUED và sau drain được APPLIED nếu task hợp lệ.
+2. Khi JOB-001 đã thuộc task_ids, request thứ hai vẫn là một HTTP command mới nhưng submit từ chối Duplicate task id.
+3. Receipt của command thứ hai chuyển REJECTED. Task đầu tiếp tục theo trạng thái của chính nó.
+4. Nếu JSON hỏng thì handler có thể trả 400 trước enqueue. Nếu queue đầy, server trả 429 cho request chưa được tiếp nhận.
+
+**Dữ liệu cần đối chiếu** — Đọc cả HTTP status, command_id, receipt status và error để xác định lệnh bị từ chối ở bước nào.
+
+**Điều kiện của ví dụ** — Ví dụ request trùng giả thiết request đầu đã APPLIED trước khi xét submit của request sau.
+
+
 ### Câu 38. Vì sao phải có command queue? Ai sở hữu simulation stepping?
 
 **Minh họa — Quyền sở hữu trạng thái**
 
-```mermaid
-flowchart TD
-    N0["HTTP thread nhận request"]
-    N1["Queue đồng bộ"]
-    N2["drain trên simulation thread"]
-    N3["Fleet tick rồi adapter step"]
-    N0 --> N1
-    N1 --> N2
-    N2 --> N3
-```
+![Luồng giải thích Câu 38, Vì sao phải có command queue? Ai sở hữu simulation stepping?](images/defense_q38_flow.png)
 
 **Ví dụ trọng tâm** — Request đến giữa một tick được xếp chờ để áp dụng ở drain. Việc mutation được đưa về luồng sở hữu fleet.
 
@@ -1201,20 +1443,25 @@ Queue tạo điểm tiếp nhận command, còn `drain()` xác định lúc bi�
 
 Receipt có sức chứa hữu hạn. Backend có thể bỏ receipt đã kết thúc để tạo chỗ, còn queued receipt được giữ cho đến khi xử lý. Client cần quan sát receipt trong quá trình vận hành thay vì giả định server giữ lịch sử receipt vô hạn.
 
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+Ví dụ simulation thread chưa drain và HTTP queue đang chứa đủ 128 command.
+
+1. Request tiếp theo kiểm commands.full(), nhận HTTP 429 và không tăng queue lên 129.
+2. Khi simulation thread drain, mỗi command được áp dụng hoặc từ chối và cập nhật receipt dưới lock.
+3. Snapshot mới được công bố sau fleet.tick(), còn adapter.step() vẫn thuộc vòng điều khiển của main.
+4. Receipt capacity là 256. Backend có thể bỏ receipt đã kết thúc để có chỗ, đồng thời giữ receipt QUEUED.
+
+**Dữ liệu cần đối chiếu** — Quan sát queue trước drain, receipt sau drain và xác nhận HTTP handler không tự gọi sim.step().
+
+**Điều kiện của ví dụ** — Queue hữu hạn giúp giới hạn command đang chờ. Giới hạn thời gian xử lý và số request threads còn là các khía cạnh riêng.
+
+
 ### Câu 39. Transport giả lập tạo mất gói, trễ và trùng thế nào?
 
 **Minh họa — Transport event giả lập**
 
-```mermaid
-flowchart TD
-    N0["send tạo message"]
-    N1["Lấy mẫu loss"]
-    N2["Nếu giữ: enqueue delay và bản sao được chọn"]
-    N3["receive trả gói đến hạn"]
-    N0 --> N1
-    N1 --> N2
-    N2 --> N3
-```
+![Luồng giải thích Câu 39, Transport giả lập tạo mất gói, trễ và trùng thế nào?](images/defense_q39_flow.png)
 
 **Ví dụ trọng tâm** — Gửi tại 2 s, delay=0,2 s và có duplicate thì đến hạn 2,2 s và 2,3 s. Loss được chọn trước enqueue.
 
@@ -1232,6 +1479,20 @@ Giả sử gói được gửi tại t=2,0 s, delay=0,2 s và lần lấy mẫu 
 
 Thay đổi số lượng hoặc thứ tự event có thể thay đổi chuỗi kết quả mặc dù seed giữ nguyên. Khi so thí nghiệm, lưu cả source/config và seed để tái lập điều kiện.
 
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+Ví dụ deterministic đặt delay_s=0,2, loss=0 và duplicate=1, gửi message tại 2,0 s simulation.
+
+1. Gói đầu được enqueue cho thời điểm 2,2 s. Bản sao được enqueue cho 2,3 s vì DUPLICATE_DELAY_S = 0,1.
+2. receive(2,19) trả rỗng. receive(2,2) trả gói đầu, receive(2,3) trả bản sao có cùng sequence.
+3. Một transport khác với loss=1 bỏ gói ngay trước enqueue, dù duplicate có đặt bằng 1.
+4. Receiver kiểm token/task/request để xử lý gói lặp hoặc gói cũ. Transport chỉ thực hiện impairment và giao theo heap.
+
+**Dữ liệu cần đối chiếu** — Dùng xác suất 0 hoặc 1 để kiểm đường biên xác định, sau đó mới dùng nhiều seed cho xác suất trung gian.
+
+**Điều kiện của ví dụ** — Các xác suất là mô hình thí nghiệm và không phải số đo tỷ lệ mất gói của một mạng Wi-Fi thực.
+
+
 <a id="8-kiem-chung"></a>
 ## 8. Kiểm chứng và câu hỏi phản biện
 
@@ -1239,16 +1500,7 @@ Thay đổi số lượng hoặc thứ tự event có thể thay đổi chuỗi 
 
 **Minh họa — Chuỗi bằng chứng cho một kết luận**
 
-```mermaid
-flowchart TD
-    N0["Manifest: điều kiện chạy"]
-    N1["Metrics: kết quả tổng hợp"]
-    N2["Tasks và events: diễn biến"]
-    N3["Telemetry nếu có: kiểm chi tiết"]
-    N0 --> N1
-    N1 --> N2
-    N2 --> N3
-```
+![Luồng giải thích Câu 40, Có bằng chứng gì cho kết quả tránh xung đột và chạy song song?](images/defense_q40_flow.png)
 
 **Ví dụ trọng tâm** — Muốn giải thích robot chờ, tìm event grant/wait và thời điểm của run, rồi đối chiếu phase và trạng thái thay vì chỉ nhìn ảnh cuối.
 
@@ -1266,20 +1518,25 @@ Ví dụ muốn chứng minh chạy đồng thời, xem `max_simultaneously_movi
 
 Mỗi kết luận nên gắn với đại lượng thực sự được đo. Một run có collision=0 xác nhận các phép kiểm trong run đó, còn phát biểu cho mọi nhiệm vụ/nhiễu cần phạm vi thử rộng hơn hoặc chứng minh phù hợp.
 
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+Đọc record seed 42 trong results/parallel_coppelia.json của đợt timed lịch sử.
+
+1. Record ghi 3/3 task, duration khoảng 94,25 s, max_simultaneously_moving=3 và concurrent_motion_s khoảng 71,40.
+2. Tính throughput từ 3 × 3600/94,25 ≈ 114,589 task/giờ simulation, rồi so metric lưu trong record.
+3. Đối chiếu collision_count, native_collision_count và reservation_violations đều bằng 0 trong chính record.
+4. Mở manifest của run để xác nhận backend, seed, config và scene identity. Các metrics khác cần cùng nguồn run.
+
+**Dữ liệu cần đối chiếu** — Dẫn rõ report lịch sử ngày 28/10/2026 và các file run tương ứng khi trình bày số liệu.
+
+**Điều kiện của ví dụ** — Đây là đọc lại bằng chứng đã lưu. Đợt bổ sung tài liệu này chưa chạy lại simulator để tạo kết quả nghiệm thu mới.
+
+
 ### Câu 41. Mock, CoppeliaSim và browser kiểm chứng được những gì?
 
 **Minh họa — Các mức kiểm chứng**
 
-```mermaid
-flowchart TD
-    N0["Unit: hàm và invariant"]
-    N1["Mock: luồng tích hợp"]
-    N2["CoppeliaSim: RPC và scene"]
-    N3["Browser: hiển thị và tương tác"]
-    N0 --> N1
-    N1 --> N2
-    N2 --> N3
-```
+![Luồng giải thích Câu 41, Mock, CoppeliaSim và browser kiểm chứng được những gì?](images/defense_q41_flow.png)
 
 **Ví dụ trọng tâm** — HTTP trả 202 kiểm được tiếp nhận command. Bấm nút trên browser còn cần xác nhận event, payload và phản hồi hiển thị.
 
@@ -1303,20 +1560,25 @@ Ví dụ test A* đúng chưa xác nhận scene chứa đúng kệ. Test HTTP tr
 
 Khi sửa tài liệu, kiểm nguồn và ví dụ là phạm vi phù hợp. Khi sửa bridge hoặc geometry, cần cập nhật scene bằng công cụ dự án và xác minh asset đã lưu, theo workflow repository.
 
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+Xét thao tác giao task qua nút dashboard và chuyển động cuối cùng trong scene.
+
+1. Unit test có thể xác nhận validation hoặc biến đổi bánh với input xác định.
+2. HTTP integration có thể xác nhận 202, QUEUED và APPLIED. Browser còn cần kiểm click tạo payload đúng và feedback hiển thị đúng.
+3. Mock kiểm task, controller và điều phối trên adapter kinematic. CoppeliaSim bổ sung scene đã lưu, RPC, Lua callback và native contacts.
+4. Vì mỗi lớp thêm một ranh giới, cần bằng chứng tương ứng trước khi mở rộng kết luận sang lớp đó.
+
+**Dữ liệu cần đối chiếu** — Gắn mỗi phát biểu với loại test, backend và dữ liệu mà test thực sự quan sát.
+
+**Điều kiện của ví dụ** — Hình minh họa trong tài liệu diễn giải nguyên lý. Ảnh đó không tự xác nhận browser click hay simulator run đã được thực hiện.
+
+
 ### Câu 42. Nếu kiểm chứng riêng mobile robot, cần thí nghiệm nào?
 
 **Minh họa — Thiết kế thí nghiệm**
 
-```mermaid
-flowchart TD
-    N0["Chọn một biến thay đổi"]
-    N1["Giữ điều kiện khác cố định"]
-    N2["Đặt tiêu chí và chạy"]
-    N3["So số đo với dự đoán công thức"]
-    N0 --> N1
-    N1 --> N2
-    N2 --> N3
-```
+![Luồng giải thích Câu 42, Nếu kiểm chứng riêng mobile robot, cần thí nghiệm nào?](images/defense_q42_flow.png)
 
 **Ví dụ trọng tâm** — Đổi payload 0 rồi 1000 kg, giữ route và seed. So profile tính từ limits với tốc độ/gia tốc lệnh và tracking quan sát.
 
@@ -1345,20 +1607,25 @@ Với động học bánh, chọn các input tiến, ngang, chéo và quay có n
 
 Tiêu chí nên được xác định trước khi chạy. Nếu kết quả lệch dự đoán, kiểm đơn vị, frame, effective config và thời điểm lấy mẫu trước khi thay ngưỡng.
 
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+Đề xuất kiểm chuyển động cơ sở bằng bốn input tiến, ngang, chéo và quay.
+
+1. Tiến (0,5;0;0) dự đoán cả bốn bánh 6,667 rad/s. Ngang (0;0,5;0) dự đoán bộ dấu [−,+,+,−].
+2. Chéo (0,5;0,5;0) dự đoán [0;13,333;13,333;0]. Quay (0;0;pi/4) dự đoán [−4,712;+4,712;−4,712;+4,712].
+3. Kiểm công thức bằng wheels()/body(). Khi thử scene riêng, ghi pose, yaw và góc joint theo cùng timestamp.
+4. Nếu đổi payload, giữ route/seed và cấu hình khác cố định để so với profile dự báo từ limits().
+
+**Dữ liệu cần đối chiếu** — Tách kết quả tính toán hiện có với ma trận thí nghiệm simulator hoặc phần cứng được đề xuất.
+
+**Điều kiện của ví dụ** — Ví dụ bốn input là dự đoán mô hình. Chỉ ghi PASS cho các ca được thực thi và có tiêu chí đã xác định.
+
+
 ### Câu 43. Những giới hạn nào cần nói rõ khi bảo vệ?
 
 **Minh họa — Viết kết luận đúng phạm vi**
 
-```mermaid
-flowchart TD
-    N0["Nêu cấu hình và giả thiết"]
-    N1["Nêu đại lượng đo"]
-    N2["Dẫn run và backend"]
-    N3["Nêu phạm vi kết luận"]
-    N0 --> N1
-    N1 --> N2
-    N2 --> N3
-```
+![Luồng giải thích Câu 43, Những giới hạn nào cần nói rõ khi bảo vệ?](images/defense_q43_flow.png)
 
 **Ví dụ trọng tâm** — Payload 1000 kg tác động lên profile phần mềm. Muốn kết luận lực kéo thực cần dữ liệu actuator và tiếp xúc tương ứng.
 
@@ -1377,20 +1644,25 @@ Nếu nói “robot chở 1000 kg”, giải thích payload là tham số đưa 
 
 Một cách trình bày có thể kiểm chứng là nêu điều kiện đầu vào, hành vi quan sát, nguồn số liệu rồi giả thiết ảnh hưởng phạm vi kết luận. Điều này giúp người đọc biết chính xác thí nghiệm hỗ trợ phát biểu nào.
 
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+Một demo dùng payload 1000 kg và có metrics collision=0.
+
+1. Giải thích payload làm mass thành 1250 kg và đổi acceleration/service brake thành 0,64/0,56 m/s² theo force model.
+2. Chassis vẫn chuyển động kinematic, footprint vẫn theo robot config và các joint bánh là animation.
+3. Nêu collision=0 là kết quả của phép kiểm hình học/native trong run, cùng backend và cấu hình của run đó.
+4. Khi nói về UWB, chỉ rõ XY được sinh/giải theo mode còn yaw lấy từ simulator, rồi dẫn seed và noise/delay đã dùng.
+
+**Dữ liệu cần đối chiếu** — Mỗi con số cần nối với input, công thức hoặc nguồn dữ liệu đã lưu và phạm vi kết luận của nó.
+
+**Điều kiện của ví dụ** — Tải danh nghĩa, không va chạm trong một run và giả thiết RF chưa đủ để suy ra năng lực vận hành xe thật.
+
+
 ### Câu 44. Đưa sang robot thật cần bổ sung những gì?
 
 **Minh họa — Chuyển từ mô phỏng sang nền tảng thật**
 
-```mermaid
-flowchart TD
-    N0["Cơ khí và vòng tốc độ bánh"]
-    N1["Định vị và nguồn yaw"]
-    N2["Adapter mạng và watchdog"]
-    N3["Đo tải phanh và kiểm lại điều phối"]
-    N0 --> N1
-    N1 --> N2
-    N2 --> N3
-```
+![Luồng giải thích Câu 44, Đưa sang robot thật cần bổ sung những gì?](images/defense_q44_flow.png)
 
 **Ví dụ trọng tâm** — Độ trễ actuator mới làm sai số bám thay đổi. Vì vậy sau khi thay adapter cần đo lại tracking và kiểm điều kiện reservation.
 
@@ -1413,6 +1685,20 @@ Các module planning/fleet có thể được xem xét tái sử dụng qua adap
 7. Thực hiện quy trình bảo vệ người, dừng và vận hành theo yêu cầu ứng dụng.
 
 Một thay đổi adapter có thể làm thay đổi độ trễ thực thi và feedback. Vì thế tính mô-đun giúp tổ chức code, còn tính đúng khi chuyển nền tảng cần được kiểm lại theo hợp đồng từng lớp.
+
+**Phân tích từng bước bằng một tình huống cụ thể**
+
+Giả sử thay CoppeliaSimAdapter bằng adapter điều khiển một nền mecanum thật.
+
+1. Xác minh frame, wheel order, dấu joint, bán kính hiệu dụng và kích thước từ encoder/đo thực trước khi dùng ma trận bánh.
+2. Cung cấp pose estimate kèm timestamp, validity và uncertainty có ý nghĩa đo được. Cần nguồn yaw cùng odometry và chính sách mất sensor.
+3. Định nghĩa thứ tự command, đồng hồ, timeout và hành vi mất kết nối. Đo lại độ trễ actuator cùng tracking envelope trên nền thực.
+4. Đo hoặc xác định giới hạn tải/phanh theo thiết kế, rồi kiểm lại các giả thiết reservation và cơ chế bảo vệ của ứng dụng.
+
+**Dữ liệu cần đối chiếu** — Adapter mới phải đáp ứng hợp đồng dữ liệu và vòng đời mà fleet sử dụng, sau đó kiểm tích hợp theo từng tầng.
+
+**Điều kiện của ví dụ** — Đây là hướng mở rộng. Repository hiện chưa cung cấp driver phần cứng, vòng điều khiển motor và bộ bằng chứng an toàn cho nền thật.
+
 
 <a id="9-demo"></a>
 ## 9. Trình tự demo và bản đồ mã nguồn
@@ -1476,7 +1762,7 @@ Phần này mở rộng lời giải các câu 05–33. Đọc theo thứ tự A
 
 **Mạch suy luận** — Từ vận tốc điểm vật rắn → ràng buộc con lăn → bốn phương trình bánh → vận tốc thân.
 
-![Đọc mô hình mecanum](images/mecanum_lateral.svg)
+![Đọc mô hình mecanum](images/mecanum_lateral.png)
 
 **Ví dụ đọc hình** — Cho vx=0, vy=0,5 m/s, ω=0. Với r=0,075 m, bánh có tốc độ [−6,667; +6,667; +6,667; −6,667] rad/s. Thay ngược thu được vận tốc ngang 0,5 m/s.
 
@@ -1591,7 +1877,7 @@ Ma trận quay body sang world là R(ψ)=[[cosψ,−sinψ],[sinψ,cosψ]]. Vì R
 
 **Mạch suy luận** — F=ma → giới hạn giảm tốc → quãng phản ứng và phanh → D → đảo công thức tìm v_safe.
 
-![Ba thành phần của D safety](images/safety_distance.svg)
+![Ba thành phần của D safety](images/safety_distance.png)
 
 **Ví dụ đọc hình** — D = 0,10 + 1×0,25 + 1²/(2×0,12) = 4,517 m. Nếu gap = 2 m với cùng tham số, safe_speed ≈ 0,646 m/s.
 
@@ -1651,7 +1937,7 @@ Code chỉ xét peer ở trước L>0 và H<R. R cộng bán kính hai robot và
 
 **Mạch suy luận** — Sáu điều kiện biên → sáu hệ số → đạo hàm → giới hạn thời lượng T.
 
-![Vị trí và hai đạo hàm của quỹ đạo](images/quintic_profile.svg)
+![Vị trí và hai đạo hàm của quỹ đạo](images/quintic_profile.png)
 
 **Ví dụ đọc hình** — Đoạn 1 m, giới hạn v=1 m/s, a=0,8 m/s², j=1,2 m/s³ và η=0,5 cho T≈4,642 s phase. Tại u=0,5, robot ở giữa đoạn và vận tốc tham chiếu khoảng 0,404 m/s.
 
@@ -1715,7 +2001,7 @@ Quỹ đạo nghỉ tại mỗi đầu cạnh. Đoạn service giữ nguyên đi
 
 **Mạch suy luận** — Sai số vị trí → feedforward cộng phản hồi → chặn tốc độ → chặn biến thiên vận tốc.
 
-![Tính lệnh từ sai số bám](images/tracking_feedback.svg)
+![Tính lệnh từ sai số bám](images/tracking_feedback.png)
 
 **Ví dụ đọc hình** — v_ref=0,5 m/s, sai số 0,1 m và K=0,8/s cho v_des=0,58 m/s. Nếu v_old=0,50 m/s, a_bound=0,64 m/s² và Δt=0,05 s, lệnh sau giới hạn là 0,532 m/s.
 
@@ -1748,7 +2034,7 @@ $$
 
 **Mạch suy luận** — Pythagore 3D → trừ độ cao → lấy hiệu bình phương → least squares → Gauss–Newton.
 
-![Ba range xác định vị trí trong ví dụ XY](images/uwb_geometry.svg)
+![Ba range xác định vị trí trong ví dụ XY](images/uwb_geometry.png)
 
 **Ví dụ đọc hình** — Với anchor (0,0), (4,0), (0,3) cùng độ cao tag, range √2, √10, √5 m cho nghiệm (1,1) m. Bộ anchor trong hình là ví dụ tổng hợp.
 
@@ -1795,7 +2081,7 @@ Muốn f(p+δ) gần d, giải least squares Jδ≈d−f(p), rồi cập nhật 
 
 **Mạch suy luận** — Timestamp → tuổi mẫu → bù chuyển động → blend → giám sát validity/uncertainty.
 
-![Từ mẫu trễ đến vị trí cập nhật](images/localization_blend.svg)
+![Từ mẫu trễ đến vị trí cập nhật](images/localization_blend.png)
 
 **Ví dụ đọc hình** — Mẫu 2 m trễ 0,1 s, vận tốc 0,5 m/s cho vị trí bù trễ 2,05 m. Blend gain 0,2 với prior 2,02 m cho 2,026 m.
 
@@ -1840,7 +2126,7 @@ Nếu so mẫu trễ với truth hiện tại, sai số sẽ lẫn chuyển đ�
 
 **Mạch suy luận** — Hai quỹ đạo → vector tương đối → tối thiểu hóa khoảng cách → thêm bán kính và phần bù.
 
-![Vì sao phải kiểm giữa hai mẫu](images/between_sample_conflict.svg)
+![Vì sao phải kiểm giữa hai mẫu](images/between_sample_conflict.png)
 
 **Ví dụ đọc hình** — r₀=(−1,0), Δr=(2,0) cho α*=0,5 và d_min=0. Khoảng cách tại hai đầu đều bằng 1 m.
 
@@ -1879,7 +2165,7 @@ Cận này phụ thuộc giả thiết về gia tốc và độ dài khoảng m�
 
 **Mạch suy luận** — Định nghĩa ρ → tích phân phase → đạo hàm chuyển động → giới hạn scale và lookahead.
 
-![Simulation time và phase time](images/phase_clock.svg)
+![Simulation time và phase time](images/phase_clock.png)
 
 **Ví dụ đọc hình** — Giữ ρ=0,5 trong 4 s simulation làm phase tiến 2 s. Khi giảm ρ từ 0,6 với γ=0,15/s, thời gian dừng scale là 4 s và quãng phase còn tiến là 1,2 s.
 
@@ -1905,7 +2191,7 @@ FAULT là nhánh riêng. Fleet chốt scale về 0, giảm norm vận tốc bằ
 
 **Mạch suy luận** — Chi phí cạnh → g(n) → heuristic h(n) → ưu tiên f(n) → truy parent.
 
-![Đường đi và chi phí](images/astar_routes.svg)
+![Đường đi và chi phí](images/astar_routes.png)
 
 **Ví dụ đọc hình** — Đồ thị ví dụ có tuyến S–A–G dài 5 m và S–B–G dài 7 m. Nếu cả hai khả dụng và không có cạnh khác, đường ngắn nhất dài 5 m.
 
@@ -1929,3 +2215,285 @@ Khi goal được lấy ra theo thứ tự ưu tiên này, truy parent để d�
 6. Phân biệt kết quả toán học của mô hình với đại lượng evaluator đo và kết quả chạy simulator được lưu.
 
 Các biểu thức trong phần này đã được rà theo source của các module được dẫn. Các test hiện có là điểm bắt đầu để tái lập. Báo cáo lịch sử vẫn giữ phạm vi và ngày chạy của chúng.
+
+<a id="11-hai-robot-cung-den-tram"></a>
+## 11. Hai robot cùng đến một trạm, từ tuyến đường đến chuyển động
+
+### 11.1. Mobile robot di chuyển theo những bước nào\
+
+**Câu hỏi bảo vệ** — Khi giao cho hai mobile robot cùng đến vị trí A, hệ thống lập đường, tránh nhau và tạo chuyển động bằng cách nào\
+
+Luồng chính của timed mode là task → route → trajectory → reservation → tracking → adapter → Lua bridge. Mỗi tầng bổ sung một điều kiện để robot có thể thực hiện nhiệm vụ.
+
+| Tầng | Câu hỏi được giải quyết | Kết quả |
+| --- | --- | --- |
+| Task | Robot nào đến trạm nào, mang tải bao nhiêu\ | Nhiệm vụ trong hàng đợi |
+| A* routing | Đi qua các nút nào để đến trạm và về home\ | Danh sách node |
+| Trajectory | Tại mỗi phase, robot dự kiến ở tọa độ nào\ | Hàm vị trí tham chiếu theo phase |
+| Timed reservation | Quỹ đạo đó có xung đột với robot khác\ | Plan được commit hoặc nhiệm vụ tiếp tục chờ |
+| Tracking | Với vị trí ước lượng hiện tại, tick này cần vận tốc nào\ | Lệnh world `[vx, vy, yaw_rate]` |
+| Adapter và bridge | Áp dụng lệnh vào simulator như thế nào\ | Pose robot được cập nhật qua một bước mô phỏng |
+
+Robot có thể đã tìm được route và vẫn phải chờ lịch. Robot đã có lịch còn cần grant khớp task/token, định vị hợp lệ và các điều kiện vận hành cho phép tiến.
+
+**Câu trả lời ngắn khi bảo vệ** — Hệ thống dùng A* tìm tuyến trên graph kho, tạo quỹ đạo vị trí theo phase, kiểm tra khoảng cách giữa các quỹ đạo để chọn thời điểm xuất phát, rồi dùng vị trí ước lượng để tính vận tốc bám. Hai robot cùng tới A được bố trí dùng vùng chung tại những phase đủ khoảng cách.
+
+Luồng thực thi nằm trong `RobotAgent.assign()`, `ParallelFleet._assign()`, `ParallelFleet.tick()` và `CoppeliaSimAdapter.step()`. [Ghép tuyến](../robot/robot_agent.py) · [Điều phối và tracking](../fleet/parallel_fleet.py) · [Adapter](../adapters/coppeliasim_adapter.py)
+
+### 11.2. Ví dụ cụ thể trên graph của project
+
+Ví dụ lấy tham số robot từ `robots.json`, áp dụng `robot_overrides` của scenario `interactive`, chọn hai robot AMR_01 và AMR_02, tải mỗi robot bằng 0 kg. Mỗi nhiệm vụ gồm một lần phục vụ tại Pickup_A rồi trở về home riêng. Đây là ví dụ hai robot với cấu hình chuyển động của interactive. Scenario interactive nguyên bản khai báo ba robot.
+
+Đặt A = Pickup_A. Trong cấu hình kho, Pickup_A ánh xạ đến node MW.
+
+| Địa điểm | Node | Tọa độ world XY (m) |
+| --- | --- | --- |
+| Vị trí đỗ robot 01 | Home_01 | (−8,1; 0) |
+| Vị trí đỗ robot 02 | Home_02 | (0; 5,5) |
+| Trạm chung A | MW | (−7; 0) |
+| Giao điểm giữa kho | MC | (0; 0) |
+| Giao điểm phía bắc | NC | (0; 4,5) |
+| Giao điểm tây bắc | NW | (−7; 4,5) |
+
+![Tuyến đi và về của hai robot cùng đến Pickup_A, vẽ theo tọa độ graph của kho](images/two_robots_pickup_a_routes.png)
+
+**Đọc hình** — Màu xanh dương là robot 01, xanh lục là robot 02. Nét liền biểu diễn chiều đi, nét đứt biểu diễn chiều về. Cạnh nhạt thể hiện các kết nối graph. Mũi tên được dịch nhẹ để đọc hai chiều, các vị trí node dùng cùng tỷ lệ. Khi dựng ảnh, tọa độ SVG y được đảo dấu để world +y hướng lên. [Bản SVG phóng lớn](images/two_robots_pickup_a_routes.svg)
+
+A* tìm đường bằng
+
+$$
+f(n)=g(n)+h(n),\qquad h(n)=\sqrt{(x_n-x_A)^2+(y_n-y_A)^2}.
+$$
+
+$g(n)$ là tổng chiều dài cạnh từ start đến n. $h(n)$ là khoảng cách thẳng đến đích. Chi phí cạnh bằng khoảng cách Euclid giữa hai node nối với nhau. A* dùng heuristic này để tìm tuyến ngắn nhất theo tổng chiều dài trên graph.
+
+Kết quả tính từ mã hiện tại cho ví dụ hai robot là
+
+```text
+AMR_01 đi   Home_01 → MW
+AMR_01 về   MW → Home_01
+
+AMR_02 đi   Home_02 → NC → MC → MW
+AMR_02 về   MW → NW → NC → Home_02
+```
+
+Robot 01 đi 1,1 m mỗi chiều. Robot 02 đi 1 + 4,5 + 7 = 12,5 m đến A và về qua tuyến dài 7 + 4,5 + 1 = 12,5 m. Đường về của robot 02 cũng có thể đi qua MC với tổng chiều dài bằng nhau. Kết quả trên thể hiện cách A* xử lý các phương án bằng chi phí trong checkout này.
+
+Sự khác nhau giữa tuyến đi và tuyến về trong ví dụ xuất phát từ tìm kiếm A*. Bộ lập lịch timed tiếp tục dùng tuyến đã xây, rồi thử dịch departure để tránh xung đột. Chi phí A* hiện tính chiều dài, còn tổng thời gian hoàn thành chịu thêm thời gian chờ, phục vụ, tải và slowdown.
+
+Tọa độ và alias nằm trong cấu hình kho. `RobotAgent.assign()` ghép tuyến đi, các điểm phục vụ và tuyến về. [Warehouse](../config/warehouse.json) · [A*](../planning/astar.py) · [Robot agent](../robot/robot_agent.py)
+
+### 11.3. Từ một đoạn đường đến hàm vị trí theo thời gian
+
+Xét đoạn từ $\mathbf p_a$ đến $\mathbf p_b$, bắt đầu tại phase $\tau_0$, kéo dài T giây phase. Đặt
+
+$$
+u=\operatorname{clip}\left(\frac{\tau-\tau_0}{T},0,1\right),\qquad s(u)=10u^3-15u^4+6u^5.
+$$
+
+Vị trí tham chiếu trên đoạn là
+
+$$
+\mathbf p_{\mathrm{ref}}(\tau)=\mathbf p_a+s(u)(\mathbf p_b-\mathbf p_a).
+$$
+
+Tại đầu đoạn u = 0, robot có tham chiếu ở $\mathbf p_a$. Tại cuối đoạn u = 1, tham chiếu ở $\mathbf p_b$. Tại giữa đoạn u = 0,5, s = 0,5. Hai đạo hàm đầu của s theo u bằng 0 tại hai đầu đoạn, nên quỹ đạo có vận tốc và gia tốc tham chiếu bằng 0 ở đầu/cuối.
+
+Với L là chiều dài đoạn, thời lượng được chọn từ ba giới hạn
+
+$$
+T=\max\left(\frac{1{,}875L}{v_{\lim}},\sqrt{\frac{(10/\sqrt{3})L}{0{,}5a_{\lim}}},\sqrt[3]{\frac{60L}{0{,}5j_{\lim}}}\right).
+$$
+
+$v_{\lim}$ tính bằng m/s, $a_{\lim}$ bằng m/s² và $j_{\lim}$ bằng m/s³. Jerk là tốc độ thay đổi gia tốc. Hệ số 0,5 trong hai cận sau là `PROFILE_LIMIT_FRACTION` hiện có, dành dư địa gia tốc và jerk của quỹ đạo tham chiếu.
+
+Ví dụ robot 01 đi từ Home_01 đến MW, L = 1,1 m. Với tải 0 kg và các override của interactive, $v_{\lim}=2$, $a_{\lim}=0{,}8$, $j_{\lim}=1{,}2$. Scenario đặt `edge_speed_mps=2`, thay giới hạn tốc độ từng cạnh khi dựng trajectory. Ba cận thời lượng xấp xỉ 1,031 s, 3,985 s và 4,791 s. Do đó T ≈ 4,791 s phase.
+
+Nếu robot khởi hành tại $\tau_0=0{,}5$, nó có tham chiếu đến MW tại (\tau≈5{,}291). Thêm 1 s phục vụ rồi 4,791 s trở về cho thời điểm kết thúc plan (\tau≈11{,}083). Các số này xuất hiện ở biểu đồ lịch bên dưới.
+
+Các giới hạn tải được tính trong `limits()`, các đoạn bậc năm được tạo trong `Trajectory`. Phần suy luận đạo hàm và điều kiện biên đã có ở [Mục 10](#10-suy-luan), phần C. [Profile tải](../robot/motion_profile.py) · [Trajectory](../planning/timed_trajectory.py) · [Interactive](../config/scenarios/interactive.json)
+
+### 11.4. Hai robot đến cùng A nhưng vẫn có thể khởi hành đồng thời
+
+Để so sánh rõ, cả hai lời gọi planner trong ví dụ yêu cầu departure tại phase 0,50 s. Bộ lập lịch commit plan của AMR_01 trước, rồi tìm plan của AMR_02 theo tập kế hoạch hiện có.
+
+![Lịch đi, phục vụ và về của hai robot, so sánh thời gian phục vụ một giây và hai mươi giây phase](images/two_robots_pickup_a_schedule.png)
+
+**Đọc hình** — Trục ngang là phase time, dùng chung tỷ lệ từ 0 đến 80 s cho hai trường hợp. Thanh xám là chờ tại home, thanh màu robot là di chuyển, màu vàng là phục vụ tại A. Số thập phân trong hình dùng dấu chấm. [Bản SVG phóng lớn](images/two_robots_pickup_a_schedule.svg)
+
+Với `service_s=1`, kế hoạch tính được là
+
+| Robot | Departure (s phase) | Phục vụ tại A (s phase) | Về home theo plan (s phase) |
+| --- | ---: | ---: | ---: |
+| AMR_01 | 0,50 | 5,291–6,291 | 11,083 |
+| AMR_02 | 0,50 | 23,253–24,253 | 47,005 |
+
+Robot 01 gần A hơn và đã trở về trước khi robot 02 tới A. Kiểm tra khoảng cách trên toàn plan chấp nhận departure ban đầu cho cả hai. Hai robot được chạy đồng thời vì vị trí của chúng tại cùng phase vẫn đủ cách nhau.
+
+Giữ nguyên tuyến và giới hạn chuyển động, tăng riêng `service_s` thành 20 s cho cả hai robot để minh họa xung đột. Đây là giả thiết của trường hợp thứ hai. Cấu hình interactive trong repo vẫn có `service_s=1`.
+
+Nếu AMR_02 vẫn khởi hành tại 0,50 thì nó đến A tại 23,253, trong khi AMR_01 phục vụ ở A từ 5,291 đến 25,291. Hai khoảng phục vụ chồng nhau và ứng viên bị từ chối.
+
+Planner thử các departure
+
+$$
+\tau_{\mathrm{start},2}=0{,}50+k\cdot0{,}50,\qquad k=0,1,2,\ldots
+$$
+
+Ứng viên đầu tiên được chấp nhận trong ví dụ này có k = 13, tức departure = 7,00 s phase.
+
+| Robot | Departure (s phase) | Phục vụ tại A (s phase) | Về home theo plan (s phase) |
+| --- | ---: | ---: | ---: |
+| AMR_01 | 0,50 | 5,291–25,291 | 30,083 |
+| AMR_02 | 7,00 | 29,753–49,753 | 72,505 |
+
+AMR_02 chờ thêm 6,50 s phase tại home, rồi đi theo cùng tuyến. Nó đến A sau khi AMR_01 đã rời trạm đủ xa. Thời điểm AMR_02 tới A còn sớm hơn lúc AMR_01 về home, nên hai robot vẫn có thể cùng thực hiện nhiệm vụ.
+
+**Điểm cần giải thích khi bảo vệ** — Chỉ kiểm hai khoảng phục vụ tại A chưa đủ. Planner còn xét toàn bộ chuyển động tiếp cận, rời trạm và trở về. Điều kiện chấp nhận dựa trên khoảng cách giữa các quỹ đạo trong suốt lịch.
+
+Khi không có ứng viên phù hợp trong horizon, hoặc tuyến bị robot đỗ cố định chặn, search báo lỗi để controller giữ nhiệm vụ chờ. Timed mode hiện dùng lập lịch ưu tiên theo thứ tự commit và chưa có rolling replanning tìm tuyến khác khi đang chạy. [Search và commit](../planning/timed_trajectory.py) · [Quản lý chờ](../fleet/parallel_fleet.py)
+
+### 11.5. Công thức kiểm tra hai quỹ đạo có xung đột
+
+Gọi $\mathbf p_i(\tau)$ là tọa độ tham chiếu XY của robot i tại phase $\tau$. Khoảng cách giữa hai tâm robot là
+
+$$
+d_{ij}(\tau)=\|\mathbf p_i(\tau)-\mathbf p_j(\tau)\|.
+$$
+
+Mỗi robot được bao bởi circle bán kính r. Planner tăng bán kính thêm tracking envelope e, nên R = r + e. Với interactive, r = 0,40 m và e = 0,08 m cho R = 0,48 m.
+
+Planner lấy mẫu hai quỹ đạo trên cùng lưới phase và kiểm cả chuyển động nội suy giữa các mẫu. Với vị trí tương đối tại đầu khoảng là $\mathbf r_0$ và thay đổi tương đối trên khoảng là $\Delta\mathbf r$, điểm gần nhau nhất trên hai đoạn nội suy ứng với
+
+$$
+\lambda^*=\operatorname{clip}\left(-\frac{\mathbf r_0\cdot\Delta\mathbf r}{\|\Delta\mathbf r\|^2},0,1\right),\qquad d_{\mathrm{chord}}=\|\mathbf r_0+\lambda^*\Delta\mathbf r\|.
+$$
+
+Khi $\Delta\mathbf r=0$, khoảng cách tương đối giữ nguyên. Code dùng mẫu số có chặn nhỏ để xử lý trường hợp này. Hàm `swept_minimum()` lấy khoảng cách nhỏ nhất trên các khoảng nội suy.
+
+Ngưỡng chấp nhận của code là
+
+$$
+d_{\mathrm{chord,min}}\ge2R+\delta,\qquad \delta=\frac{a_{\mathrm{config}}\Delta\tau_{\mathrm{sample}}^2}{4}.
+$$
+
+Với $a_{\mathrm{config}}=0{,}8\ \mathrm{m/s^2}$, $\Delta\tau_{\mathrm{sample}}=0{,}1\ \mathrm{s}$, phần bù $\delta=0{,}002\ \mathrm m$. Ngưỡng là 0,962 m giữa hai tâm tham chiếu.
+
+Trong trường hợp phục vụ 20 s, lịch được chấp nhận cho khoảng cách nội suy nhỏ nhất khoảng 0,963406 m, vừa vượt ngưỡng này. Đây là giá trị tính từ plan. Sai số định vị, bám và chuyển động thực tế còn phải được theo dõi khi thực thi.
+
+Nếu hai robot cùng ở đúng tọa độ A tại cùng một phase, khoảng cách tâm bằng 0, nên lịch đó bị loại. Các vòng tròn tăng bán kính còn loại được trường hợp một robot vừa rời A nhưng vẫn quá gần robot đang tới.
+
+Phần bù giữa mẫu dựa trên giả thiết gia tốc bị chặn. Quỹ đạo bậc năm được kiểm thông qua các đoạn nội suy có phần bù này. Đọc thêm hình giao nhau giữa mẫu và suy luận chuyển động tương đối ở [Mục 10](#10-suy-luan), phần G. [Kiểm tra khoảng cách](../planning/timed_trajectory.py)
+
+### 11.6. Robot thực hiện lịch bằng đồng hồ nào\
+
+Timed mode dùng phase chung $\tau$, với hệ số scale $\rho$ liên hệ phase time và simulation time
+
+$$
+\rho=\frac{d\tau}{dt_{\mathrm{sim}}},\qquad \tau_{k+1}=\tau_k+\rho_k\Delta t.
+$$
+
+Nếu $\rho=1$, mỗi giây simulation tiến một giây phase. Nếu $\rho=0{,}5$, mỗi giây simulation chỉ tiến nửa giây phase. Vì vậy các thời điểm 5,291 hoặc 29,753 trong bảng là mốc lịch. Thời gian simulation đạt các mốc đó phụ thuộc diễn biến scale.
+
+Khi cảm biến thấy gap giảm hoặc người vận hành pause, controller giảm scale chung theo slew cấu hình. Tất cả plan dùng cùng phase nên tham chiếu của các robot vẫn được lấy tại cùng một tiến độ lịch. Grant chưa đến, localization invalid và planning đang chạy cũng có thể làm phase chậm hoặc dừng.
+
+Thứ tự này giúp giữ quan hệ giữa các plan khi slowdown. Khả năng thực hiện còn phụ thuộc tracking và chính sách lỗi. Nếu sai lệch vượt envelope hoặc định vị không đạt điều kiện, timed fleet chốt FAULT và giảm vận tốc theo profile lỗi.
+
+Hình phase clock và phép suy luận theo quy tắc dây chuyền nằm ở [Mục 10](#10-suy-luan), phần H. [Phase và fault](../fleet/parallel_fleet.py)
+
+### 11.7. Từ vị trí ước lượng đến lệnh vận tốc và chuyển động trong scene
+
+Trong interactive, mô hình L2 sinh ranges tới các anchor rồi giải vị trí XY. Bộ điều khiển dự đoán/cập nhật vị trí từ lệnh trước và phép đo được chọn. Gọi $\hat{\mathbf p}_k$ là vị trí dự đoán của controller tại tick k.
+
+Biểu thức vận tốc mong muốn trước bước giới hạn trong timed tracking có thể viết lại từ code thành
+
+$$
+\mathbf v^*_k=\frac{\mathbf p_{\mathrm{ref}}(\tau_{k+1})-\mathbf p_{\mathrm{ref}}(\tau_k)}{\Delta t}+K\left(\mathbf p_{\mathrm{ref}}(\tau_k)-\hat{\mathbf p}_k\right).
+$$
+
+Phần đầu đưa robot tiến theo lịch. Phần sau hiệu chỉnh sai lệch vị trí về quỹ đạo. K có đơn vị s⁻¹. `_track()` tiếp tục chặn độ lớn vận tốc và độ lớn thay đổi vận tốc theo profile. Khi gia tốc là a, mỗi tick có cận $\|\Delta\mathbf v\|\le a\Delta t$. Nhánh giảm tốc dùng cận phanh của profile.
+
+Cảm biến gap và ACC giới hạn tốc độ dựa trên mô hình khoảng cách dừng
+
+$$
+D=M+vT_{\mathrm{reaction}}+\frac{v^2}{2b}.
+$$
+
+M là margin đã xét bất định, b là giảm tốc dương được truyền vào ACC. Trong timed coordination, call site dùng `coordination_deceleration_mps2`. Giới hạn ACC góp phần hạ scale chung. Phần suy luận và ví dụ D safety đã có ở Mục 10, phần B.
+
+Python gửi $[v_x,v_y,\omega]$ qua adapter. Lua cập nhật pose theo bước simulation
+
+$$
+x_{k+1}=x_k+v_x\Delta t,\qquad y_{k+1}=y_k+v_y\Delta t,\qquad \theta_{k+1}=\theta_k+\omega\Delta t.
+$$
+
+Chuyển động scene hiện là kinematic. Lua cập nhật vị trí và hướng thân trực tiếp, đồng thời quay wheel joints theo công thức mecanum. Timed controller giữ yaw rate bằng 0, nên robot có thể đổi hướng di chuyển trên mặt phẳng và đi ngang khi thân giữ hướng cũ.
+
+Hoàn thành plan còn được kiểm tra bằng điều kiện về home trong tolerance và vận tốc nhỏ trước khi ghi task completed. Kết thúc phục vụ tại A là một mốc giữa hành trình. Task còn hành trình trở về.
+
+Mã tracking, cảm biến và bước tích phân nằm ở các thành phần sau. [Tracking và phase](../fleet/parallel_fleet.py) · [ACC](../robot/adaptive_cruise.py) · [L2 localization](../localization/uwb_simulator.py) · [Lua actuation](../simulation/scripts/fleet_bridge.lua)
+
+### 11.8. Trả lời các câu hỏi phản biện từ ví dụ
+
+| Câu hỏi | Cách diễn giải đúng với implementation |
+| --- | --- |
+| Hai robot cùng nhận đích A có đến cùng lúc không\ | Planner chỉ chấp nhận lịch đủ khoảng cách. Cùng điểm đích có thể dùng ở những khoảng phase khác nhau. |
+| Có phải luôn cho một robot hoàn thành rồi robot kia mới đi\ | Timed mode cho phép chạy đồng thời khi toàn lịch đáp ứng kiểm tra. Trường hợp 20 s có robot 02 khởi hành tại 7,00 khi robot 01 vẫn phục vụ tại A. |
+| Tại sao robot 01 được lập lịch trước trong ví dụ\ | Script bên dưới commit AMR_01 trước. Controller thực tế duyệt agents và xử lý các task theo trạng thái hiện tại. Đọc TIMED_GRANT của run để xác định thứ tự. |
+| Có tự tìm đường vòng nếu lịch bị chặn không\ | Search timed hiện thử departure trên route đã có. Tuyến có thể tiếp tục chờ nếu không tìm được lịch. |
+| UWB có tự tránh robot khác không\ | UWB cung cấp estimate cho điều khiển. Reservation xét quỹ đạo của đội, local sensing và ACC phản ứng theo gap. |
+| Lịch có phải bảo đảm an toàn robot thật không\ | Lịch dùng mô hình circle và envelope cùng các giả thiết sampling/giới hạn chuyển động. Phần cứng cần được kiểm chứng thêm về định vị, latency, phanh và các cơ chế an toàn. |
+| Nếu chọn atomic thì ví dụ thay đổi thế nào\ | Atomic cấp toàn bundle đi và về. Hai nhiệm vụ chia sẻ tài nguyên phải chờ quyền theo hợp đồng atomic. Các thời gian trên hình là kết quả timed planner. |
+
+### 11.9. Tái lập số liệu trên hình
+
+Chạy đoạn Python sau từ thư mục gốc repository bằng Python của project. Trên Windows dùng `.venv/Scripts/python.exe`, Linux dùng `.venv/bin/python`. Đoạn này tính hai lịch trực tiếp bằng `TimedReservations.reserve()`, chưa khởi động simulator, UWB, grant transport, ACC hay vòng tracking.
+
+```python
+from pathlib import Path
+
+from config.validation import load_json
+from planning.astar import astar
+from planning.graph import Graph
+from planning.timed_trajectory import TimedReservations
+from robot.motion_profile import limits
+
+world = load_json(Path("config/warehouse.json"))
+config = load_json(Path("config/robots.json"))
+scenario = load_json(Path("config/scenarios/interactive.json"))
+config.update(scenario["robot_overrides"])
+graph = Graph(world)
+homes = {
+    f"AMR_{index:02}": (
+        graph.nodes[f"Home_{index:02}"].x,
+        graph.nodes[f"Home_{index:02}"].y,
+    )
+    for index in (1, 2)
+}
+
+for service_s in (1, 20):
+    reservations = TimedReservations(graph, homes, config)
+    print("service_s", service_s)
+    for index in (1, 2):
+        robot_id = f"AMR_{index:02}"
+        home_id = f"Home_{index:02}"
+        outbound = astar(graph, home_id, "Pickup_A")
+        inbound = astar(graph, "Pickup_A", home_id)
+        route = outbound + inbound[1:]
+        service_indices = {len(outbound) - 1: True}
+        plan = reservations.reserve(
+            robot_id, route, 0.5, limits(config, 0),
+            service_indices, service_s, scenario["edge_speed_mps"],
+        )
+        service_intervals = [
+            (round(segment.start, 3), round(segment.end, 3))
+            for segment in plan.segments
+            if segment.service
+        ]
+        print(
+            robot_id, route, round(plan.start, 3),
+            service_intervals, round(plan.end, 3),
+        )
+```
+
+Để so với phiên dashboard thực tế, đọc các event TIMED_GRANT, cấu hình hiệu lực và thời điểm submit của chính run đó. Robot thứ ba, payload, thứ tự giao nhiệm vụ và trạng thái phase đều có thể làm lịch khác ví dụ hai robot. Hình và bảng ở mục này ghi nhận kết quả tính offline ngày 04/12/2026.
