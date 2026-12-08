@@ -1770,11 +1770,19 @@ Các bước dưới đây giải thích nguồn gốc từng biểu thức tron
 
 #### A.1. Giả thiết và hình học
 
+![Minh họa A.1](images/mecanum_lateral.png)
+
+**Đọc hình** — Nhìn vị trí FL/FR/RL/RR trước khi thay dấu vào phương trình. [SVG phóng lớn](images/mecanum_lateral.svg)
+
 Xét mặt sàn phẳng, chassis cứng, bốn bánh cùng bán kính r, tiếp xúc liên tục, con lăn quay tự do và không trượt theo phương trục con lăn. Đây là mô hình động học lý tưởng. Chọn body x hướng trước, y sang trái, z lên trên. Góc quay dương ngược chiều kim đồng hồ khi nhìn từ trên xuống.
 
 Vị trí bánh là FL=(lx,ly), FR=(lx,−ly), RL=(−lx,ly), RR=(−lx,−ly). Tốc độ góc thân ký hiệu ω, tốc độ bánh ký hiệu φ̇ᵢ. Hai đại lượng này đều có đơn vị rad/s nhưng thuộc hai chuyển động khác nhau.
 
 #### A.2. Công thức gốc về vận tốc điểm trên vật rắn
+
+![Minh họa A.2](images/math_rigid_velocity.png)
+
+**Đọc hình** — Vector vị trí xanh lá đi từ tâm O đến bánh. Vận tốc quay màu cam vuông góc vector đó và có hướng (−ωyᵢ, ωxᵢ). [SVG phóng lớn](images/math_rigid_velocity.svg)
 
 Với điểm i cố định trên chassis, công thức vận tốc là
 
@@ -1791,6 +1799,10 @@ $$
 Đây là bước đưa vị trí từng bánh vào công thức. Khi robot quay, bánh ở xa tâm cần thành phần vận tốc tiếp tuyến lớn hơn.
 
 #### A.3. Công thức gốc về ràng buộc lăn
+
+![Minh họa A.3](images/math_roller_constraint.png)
+
+**Đọc hình** — Chiếu lên hướng n của trục con lăn để loại thành phần quay tự do. Góc ±45° tạo tanγ bằng ±1. [SVG phóng lớn](images/math_roller_constraint.svg)
 
 Gọi nᵢ=(cosγᵢ,sinγᵢ) là hướng trục con lăn tiếp xúc chiếu xuống sàn. Chuyển động do con lăn quay nằm vuông góc nᵢ. Chiếu phương trình vận tốc tiếp xúc lên nᵢ sẽ loại được thành phần quay tự do này.
 
@@ -1818,6 +1830,10 @@ Cơ sở ràng buộc lăn theo trục con lăn được trình bày trong nghi�
 
 #### A.4. Thay riêng từng bánh
 
+![Minh họa A.4](images/mecanum_lateral.png)
+
+**Đọc hình** — Đối chiếu tên bánh trong hình với từng hàng của bảng phép thay bên dưới. [SVG phóng lớn](images/mecanum_lateral.svg)
+
 Đặt k=lx+ly. Thay tọa độ và tanγᵢ vào công thức tổng quát
 
 | Bánh | Phép thay trước khi thu gọn | Kết quả rφ̇ᵢ |
@@ -1840,6 +1856,10 @@ Ba cột biểu diễn đóng góp của tiến, ngang và quay. Với k>0, ba c
 
 #### A.5. Suy ra động học thuận và điều kiện tương thích
 
+![Minh họa A.5](images/mecanum_lateral.png)
+
+**Đọc hình** — Lấy bộ dấu bánh trong hình thay vào ba công thức thuận để kiểm vx=0, vy=V và ω=0. [SVG phóng lớn](images/mecanum_lateral.svg)
+
 Từ rφ̇=Aξ, nhân hai vế với Aᵀ. Các cột trực giao nên AᵀA=diag(4,4,4k²). Suy ra
 
 $$
@@ -1851,6 +1871,10 @@ Khai triển lần lượt cho ba công thức trong Câu 11. Phép này cũng l
 Bốn tốc độ bánh lý tưởng cần thỏa φ̇_FL+φ̇_FR−φ̇_RL−φ̇_RR=0. Bởi vậy bốn giá trị tùy ý có thể không cùng tương ứng với một chuyển động thân thỏa toàn bộ ràng buộc không trượt. Với encoder thật, phần dư có thể phản ánh nhiễu, trượt hoặc sai tham số.
 
 #### A.6. Chứng minh chuyển động ngang
+
+![Minh họa A.6](images/mecanum_lateral.png)
+
+**Đọc hình** — Ví dụ V=0,5 m/s tạo bộ tốc độ bánh [−6,667; +6,667; +6,667; −6,667] rad/s. [SVG phóng lớn](images/mecanum_lateral.svg)
 
 Chọn vx=0, vy=V, ω=0. Công thức nghịch cho φ̇=(V/r)[−1,+1,+1,−1]. Đặt a=V/r rồi thế vào công thức thuận
 
@@ -1866,6 +1890,10 @@ $$
 Như vậy thân dịch ngang và giữ hướng. Với V=0,5 m/s và r=0,075 m, độ lớn bánh là 6,667 rad/s. Đây là kết quả ràng buộc vận tốc. Muốn tính lực/mô-men cần thêm mô hình động lực học.
 
 #### A.7. Đổi hệ và tích phân pose
+
+![Minh họa A.7](images/world_body_frames.png)
+
+**Đọc hình** — Yaw 90° khiến world +x tương ứng body −y. Đây là phép quay tọa độ của cùng vector vận tốc. [SVG phóng lớn](images/world_body_frames.svg)
 
 Ma trận quay body sang world là R(ψ)=[[cosψ,−sinψ],[sinψ,cosψ]]. Vì R trực giao, nghịch đảo bằng chuyển vị, nên world sang body dùng R(−ψ). Đây là nguồn gốc công thức `world_to_body()`.
 
@@ -1885,11 +1913,19 @@ Các bước dưới đây giải thích nguồn gốc từng biểu thức tron
 
 #### B.1. Tính giới hạn gia tốc
 
+![Minh họa B.1](images/math_payload_force.png)
+
+**Đọc hình** — Cùng lực 800 N, tổng khối lượng 250 kg và 1250 kg tạo các cận F/m khác nhau. Code còn lấy min với trần cấu hình và μg. [SVG phóng lớn](images/math_payload_force.svg)
+
 Công thức gốc F=ma cho a=F/m. Trên sàn ngang, mô hình ma sát đơn giản cho F≤μmg, do đó a≤μg. Project lấy giá trị nhỏ nhất của giới hạn cấu hình, lực chia khối lượng và μg. Đây là giới hạn phần mềm rút ra từ mô hình lực giả định.
 
 Với m=250+1000=1250 kg, F_drive=800 N, gia tốc từ lực là 0,64 m/s². F_brake=700 N cho 0,56 m/s². Giá trị cuối còn chịu trần cấu hình. Payload tác động đến cả thời lượng quỹ đạo và giới hạn lệnh tracking qua profile.
 
 #### B.2. Suy ra quãng đường phanh
+
+![Minh họa B.2](images/safety_distance.png)
+
+**Đọc hình** — Ba đoạn cộng thành D safety. Với v=1 m/s, phần phanh theo b=0,12 m/s² chiếm 4,167 m. [SVG phóng lớn](images/safety_distance.svg)
 
 Trong thời gian phản ứng T, giả sử vận tốc giữ v, quãng đường là vT. Sau đó giả sử giảm tốc đều b>0. Công thức động học v_final²=v_initial²+2as với a=−b và v_final=0 cho
 
@@ -1907,6 +1943,10 @@ Ví dụ v=1, T=0,25, M=0,10, b=0,12 theo đơn vị SI cho D≈4,517 m. Trong t
 
 #### B.3. Đảo công thức để lấy vận tốc cho phép
 
+![Minh họa B.3](images/math_safe_speed.png)
+
+**Đọc hình** — Đường ngang gap=2 m cắt đồ thị D(v) tại v≈0,646 m/s. Đây là nghiệm dương của bất đẳng thức dừng. [SVG phóng lớn](images/math_safe_speed.svg)
+
 Yêu cầu D≤G, với G là gap. Khi G>M, nhân với 2b và chuyển vế
 
 $$
@@ -1922,6 +1962,10 @@ $$
 Code dùng max(0,G−M) và chặn kết quả không âm để xử lý G≤M. Công thức này cần b>0 và các đầu vào hữu hạn. Có thể tự kiểm bằng cách đưa v_safe vào stopping_distance để thu lại G khi G≥M.
 
 #### B.4. Tính gap với robot phía trước
+
+![Minh họa B.4](images/math_peer_gap.png)
+
+**Đọc hình** — L là khoảng chiếu dọc, H là khoảng ngang. Phần căn bậc hai là khoảng từ hình chiếu tâm đến biên gần của vòng tròn. [SVG phóng lớn](images/math_peer_gap.svg)
 
 Gọi u là vector đơn vị theo hướng đi, d=p_peer−p_robot. Chiếu d lên hướng đi cho L=d·u. Khoảng cách ngang là H=|d_xu_y−d_yu_x|. Với tổng bán kính hành lang R, giao của đường chuyển động với đường tròn peer thỏa x²+H²=R². Khoảng cách đến biên gần là
 
@@ -1945,6 +1989,10 @@ Các bước dưới đây giải thích nguồn gốc từng biểu thức tron
 
 #### C.1. Đặt bài toán nội suy
 
+![Minh họa C.1](images/quintic_profile.png)
+
+**Đọc hình** — Đầu và cuối đoạn đều có s′=0 và s″=0. Sáu điều kiện này xác định sáu hệ số đa thức. [SVG phóng lớn](images/quintic_profile.svg)
+
 Muốn đi từ a đến b trong thời lượng T, đặt u=(τ−τ_start)/T và p=a+(b−a)s(u). Yêu cầu bắt đầu/kết thúc đúng điểm, vận tốc và gia tốc bằng 0 ở hai đầu tạo sáu điều kiện
 
 $$
@@ -1963,6 +2011,10 @@ Giải hệ thu được c₃=10, c₄=−15, c₅=6. Đây là nguồn gốc s(
 
 #### C.2. Tính các cực đại đạo hàm
 
+![Minh họa C.2](images/quintic_profile.png)
+
+**Đọc hình** — Đọc cực đại của s′ và s″ rồi nhân các hệ số L/T và L/T² để chuyển sang đơn vị vận tốc, gia tốc. [SVG phóng lớn](images/quintic_profile.svg)
+
 $$
 s'=30u^2(1-u)^2,
 \quad s''=60u-180u^2+120u^3,
@@ -1980,6 +2032,10 @@ v_{peak}=1.875L/T,
 $$
 
 #### C.3. Suy ra thời lượng dùng trong code
+
+![Minh họa C.3](images/math_duration_limits.png)
+
+**Đọc hình** — Chọn thanh dài nhất để đồng thời thỏa cả ba cận. Ví dụ này có cận jerk quyết định thời lượng. [SVG phóng lớn](images/math_duration_limits.svg)
 
 Để tôn trọng giới hạn v_max,a_max,j_max, giải từng bất đẳng thức theo T. Project dành hệ số η=0,5 cho gia tốc và jerk của tham chiếu
 
@@ -2009,6 +2065,10 @@ Các bước dưới đây giải thích nguồn gốc từng biểu thức tron
 
 #### D.1. Công thức phản hồi cơ sở
 
+![Minh họa D.1](images/tracking_feedback.png)
+
+**Đọc hình** — Sai số e=0,1 m tạo hiệu chỉnh Ke=0,08 m/s, cộng với vận tốc tham chiếu 0,5 m/s. [SVG phóng lớn](images/tracking_feedback.svg)
+
 Đặt e=p_ref−p_est. Một lựa chọn bám vị trí là v_des=v_ref+K e. Hệ số K có đơn vị 1/s. Trong trường hợp lý tưởng v_actual=v_des và estimate chính xác, đạo hàm sai số là ė=−K e, nên e(t)=e(0)e^(−Kt) khi K>0.
 
 Code xấp xỉ v_ref bằng (p_ref,next−p_ref,now)/Δt. Nhân v_des với Δt rồi cộng p_est cho đúng biểu thức `tracking_target` trong Câu 17.
@@ -2016,6 +2076,10 @@ Code xấp xỉ v_ref bằng (p_ref,next−p_ref,now)/Δt. Nhân v_des với Δt
 Phân tích hội tụ ở trên dựa trên giả thiết lý tưởng. Saturation, nhiễu và trễ làm đáp ứng thực khác đi, nên project vẫn giám sát tracking envelope.
 
 #### D.2. Chặn vận tốc và biến thiên vector
+
+![Minh họa D.2](images/math_velocity_limit.png)
+
+**Đọc hình** — Mong muốn 0,580 m/s nhưng tick chỉ cho tăng 0,032 m/s, nên lệnh mới là 0,532 m/s. [SVG phóng lớn](images/math_velocity_limit.svg)
 
 Nếu norm(v_des)>v_max, nhân v_des với v_max/norm(v_des) để giữ hướng và giới hạn độ lớn. Sau đó đặt Δv=v_des−v_old. Ràng buộc gia tốc hữu hạn cho norm(Δv)≤a_bound Δt.
 
@@ -2042,6 +2106,10 @@ Các bước dưới đây giải thích nguồn gốc từng biểu thức tron
 
 #### E.1. Phương trình gốc khoảng cách
 
+![Minh họa E.1](images/math_uwb_height.png)
+
+**Đọc hình** — Range d là cạnh huyền. Trừ bình phương chênh lệch độ cao để thu bình phương khoảng cách ngang. [SVG phóng lớn](images/math_uwb_height.svg)
+
 Anchor i tại (xᵢ,yᵢ,zᵢ), tag ở (x,y,h), khoảng cách lý tưởng thỏa
 
 $$
@@ -2051,6 +2119,10 @@ $$
 Biết h, đặt qᵢ=dᵢ²−(h−zᵢ)². Khi đó qᵢ=(x−xᵢ)²+(y−yᵢ)². Dữ liệu range có nhiễu khiến hệ phương trình thường không đồng thời thỏa chính xác.
 
 #### E.2. Khử hạng tử bình phương chưa biết
+
+![Minh họa E.2](images/uwb_geometry.png)
+
+**Đọc hình** — Ví dụ anchor và tag cùng độ cao giúp kiểm phép lấy hiệu bằng tay. Hệ tuyến tính cho x=y=1 m. [SVG phóng lớn](images/uwb_geometry.svg)
 
 Lấy phương trình anchor 0 trừ phương trình i. Các hạng x² và y² triệt tiêu
 
@@ -2064,6 +2136,10 @@ Mỗi anchor i>0 cho một hàng A và phần tử b của hệ A p=b, với p=[
 Ví dụ anchor XY ở (0,0),(4,0),(0,3), cùng độ cao tag và tag ở (1,1). Ta có q=(2,10,5). Hai hàng cho 8x=8 và 6y=6, suy ra (x,y)=(1,1) m. Đây là ví dụ tổng hợp để kiểm phép khử.
 
 #### E.3. Tinh chỉnh Gauss–Newton trên khoảng cách gốc
+
+![Minh họa E.3](images/math_gauss_newton.png)
+
+**Đọc hình** — δ là bước dịch estimate được tìm bằng least squares. Ví dụ 1D chỉ minh họa phép tuyến tính hóa, code giải XY với nhiều anchor. [SVG phóng lớn](images/math_gauss_newton.svg)
 
 Đặt fᵢ(p)=sqrt((x−xᵢ)²+(y−yᵢ)²+(h−zᵢ)²). Tuyến tính hóa quanh p hiện tại
 
@@ -2089,6 +2165,10 @@ Các bước dưới đây giải thích nguồn gốc từng biểu thức tron
 
 #### F.1. Công thức uncertainty xuất phát từ đâu?
 
+![Minh họa F.1](images/math_uncertainty.png)
+
+**Đọc hình** — Hai thành phần đều có đơn vị mét. Hình minh họa phép cộng bằng số, không gán xác suất bao phủ cho U. [SVG phóng lớn](images/math_uncertainty.svg)
+
 Trong tuyến tính hóa, nếu nhiễu range độc lập có phương sai σ², covariance vị trí xấp xỉ σ²(JᵀJ)⁻¹ khi đủ rank. Trace của covariance là tổng phương sai x,y. Project dùng pseudoinverse để tính đại lượng hình học rồi chọn chỉ báo
 
 $$
@@ -2102,6 +2182,10 @@ Chi tiết code hiện tại tính residual và Jacobian từ vị trí trước
 
 #### F.2. Bù trễ và blend trong timed observer
 
+![Minh họa F.2](images/localization_blend.png)
+
+**Đọc hình** — Bù tuổi mẫu trước rồi blend với dự đoán. Kết quả 2,026 m nằm giữa prior 2,020 m và mẫu đã bù 2,050 m. [SVG phóng lớn](images/localization_blend.svg)
+
 Từ dp/dt=v, giả sử vận tốc gần hằng trong tuổi mẫu a=t_now−t_measure, ta có p_measure,now≈p_measure+v a. Dự đoán từ tick trước là p_pred=p_prev+vΔt. Khi nhận timestamp mẫu mới hợp lệ, project cập nhật
 
 $$
@@ -2111,6 +2195,10 @@ $$
 Gain thông thường g=0,2, riêng L0 hoặc chưa có prior thì g=1. Đây là bộ dự đoán và blend với gain cố định. Trễ, gia tốc thực và dropout ảnh hưởng độ chính xác, nên age/validity/uncertainty được kiểm riêng.
 
 #### F.3. Suy ra RMSE
+
+![Minh họa F.3](images/math_rmse.png)
+
+**Đọc hình** — Hai sai số 3 cm và 4 cm cho RMSE khoảng 3,536 cm. Chấm tối là truth, chấm màu là estimate. [SVG phóng lớn](images/math_rmse.svg)
 
 Với sai số vector eᵢ=p_est,i−p_truth,i tại cùng thời điểm đo, lấy bình phương norm rồi trung bình và căn
 
@@ -2134,6 +2222,10 @@ Các bước dưới đây giải thích nguồn gốc từng biểu thức tron
 
 #### G.1. Chuyển bài toán hai robot thành một vector tương đối
 
+![Minh họa G.1](images/between_sample_conflict.png)
+
+**Đọc hình** — Hai đầu mẫu cách nhau 1 m, nhưng điểm giữa có khoảng cách 0. Tối thiểu hóa theo α tìm được vị trí này. [SVG phóng lớn](images/between_sample_conflict.svg)
+
 Giữa hai timestamp, xấp xỉ quỹ đạo bằng đoạn thẳng. Đặt r₀=p_A,0−p_B,0 và Δr=(p_A,1−p_B,1)−r₀. Trong khoảng mẫu, với α∈[0,1], vector tương đối là r(α)=r₀+αΔr.
 
 Muốn khoảng cách nhỏ nhất, tối thiểu hóa bình phương khoảng cách
@@ -2154,6 +2246,10 @@ Khoảng cách nhỏ nhất là norm(r₀+α*Δr). Khi Δr≈0, code dùng epsil
 Ví dụ r₀=(−1,0), r₁=(1,0), α*=0,5 và khoảng cách bằng 0. Hai đầu mẫu đều cách 1 m nhưng giữa mẫu có giao nhau.
 
 #### G.2. Phần bù hình học và tracking
+
+![Minh họa G.2](images/math_reservation_radius.png)
+
+**Đọc hình** — Mỗi robot tăng bán kính thêm envelope. Với interactive, ngưỡng giữa hai tâm tham chiếu là 0,962 m khi cộng δ. [SVG phóng lớn](images/math_reservation_radius.svg)
 
 Mỗi robot được tăng bán kính thành R=radius+tracking_envelope. Kiểm tra ngưỡng hai robot dùng 2R cộng chord_error. Với gia tốc vị trí bị chặn bởi a, sai số nội suy tuyến tính của một quỹ đạo trên khoảng Δt có cận aΔt²/8. Cộng hai robot cho aΔt²/4 khi dùng cùng cận a. Đây là dạng của `chord_error` trong code.
 
@@ -2180,6 +2276,10 @@ a_{sim}=\frac{d^2p}{d\tau^2}\rho^2+\frac{dp}{d\tau}\dot\rho.
 $$
 
 Vì vậy thay đổi scale ảnh hưởng gia tốc bên cạnh gia tốc tham chiếu. Code giới hạn biến thiên scale bằng slew×Δt. Từ v_sim≈v_ref ρ, giới hạn ACC dẫn đến ρ≤v_safe/v_ref khi v_ref khác 0. Fleet lấy giới hạn chung từ các robot.
+
+![Diện tích dưới scale là phase còn tiến](images/math_phase_stop.png)
+
+**Đọc hình** — Scale giảm từ 0,6 về 0 trong 4 s simulation. Diện tích tam giác là 1,2 s phase. [SVG phóng lớn](images/math_phase_stop.svg)
 
 Lookahead khi chưa có grant dùng quãng phase cần để giảm scale về 0. Nếu ρ̇=−γ hằng, thời gian dừng scale là ρ/γ, tích phân diện tích tam giác cho Δτ_stop=ρ²/(2γ). Đây là nguồn gốc biểu thức `scale ** 2 / (2 * phase_slew_per_s)` trong điều kiện chờ grant.
 
@@ -2285,6 +2385,10 @@ Tọa độ và alias nằm trong cấu hình kho. `RobotAgent.assign()` ghép t
 
 ### 11.3. Từ một đoạn đường đến hàm vị trí theo thời gian
 
+![Minh họa 11.3](images/quintic_profile.png)
+
+**Đọc hình** — Đồ thị chuẩn hóa giải thích s(u). Ví dụ đoạn 1,1 m bên dưới dùng thời lượng T≈4,791 s riêng.
+
 Xét đoạn từ $\mathbf p_a$ đến $\mathbf p_b$, bắt đầu tại phase $\tau_0$, kéo dài T giây phase. Đặt
 
 $$
@@ -2355,6 +2459,10 @@ Khi không có ứng viên phù hợp trong horizon, hoặc tuyến bị robot �
 
 ### 11.5. Công thức kiểm tra hai quỹ đạo có xung đột
 
+![Minh họa 11.5](images/math_reservation_radius.png)
+
+**Đọc hình** — R=0,48 m cho mỗi robot, cộng phần bù giữa mẫu 0,002 m vào tổng hai bán kính.
+
 Gọi $\mathbf p_i(\tau)$ là tọa độ tham chiếu XY của robot i tại phase $\tau$. Khoảng cách giữa hai tâm robot là
 
 $$
@@ -2387,6 +2495,10 @@ Phần bù giữa mẫu dựa trên giả thiết gia tốc bị chặn. Quỹ �
 
 ### 11.6. Robot thực hiện lịch bằng đồng hồ nào\
 
+![Minh họa 11.6](images/phase_clock.png)
+
+**Đọc hình** — Mốc trong plan là phase. Simulation time đạt mốc đó phụ thuộc scale theo thời gian.
+
 Timed mode dùng phase chung $\tau$, với hệ số scale $\rho$ liên hệ phase time và simulation time
 
 $$
@@ -2402,6 +2514,10 @@ Thứ tự này giúp giữ quan hệ giữa các plan khi slowdown. Khả năng
 Hình phase clock và phép suy luận theo quy tắc dây chuyền nằm ở [Mục 10](#10-suy-luan), phần H. [Phase và fault](../fleet/parallel_fleet.py)
 
 ### 11.7. Từ vị trí ước lượng đến lệnh vận tốc và chuyển động trong scene
+
+![Minh họa 11.7](images/tracking_feedback.png)
+
+**Đọc hình** — Sơ đồ số minh họa phản hồi sai số. Các giá trị 1 m và 1,1 m là ví dụ 1D, độc lập với tọa độ hai robot trong mục 11.2.
 
 Trong interactive, mô hình L2 sinh ranges tới các anchor rồi giải vị trí XY. Bộ điều khiển dự đoán/cập nhật vị trí từ lệnh trước và phép đo được chọn. Gọi $\hat{\mathbf p}_k$ là vị trí dự đoán của controller tại tick k.
 
