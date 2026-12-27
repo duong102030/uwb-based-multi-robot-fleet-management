@@ -56,7 +56,10 @@ Only include sections relevant to the actual implementation.
 
 ## Deliverables
 
-- Create or update the relevant Markdown files under the `docs/` directory.
-- Update the documentation index or README.md where necessary.
+- Keep installation and the first runnable example in [README.md](../README.md).
+- Document configuration, interfaces and test procedures in [REFERENCE.md](../REFERENCE.md).
+- Keep mathematical models and coordination rules in [algorithm/algorithms.md](../algorithm/algorithms.md).
+- Store supporting figures in [docs/](../docs). Check links whenever files move or are removed.
+- Update the README navigation when a guide or section changes.
 - Do not modify application source code unless explicitly requested.
 - Provide a summary of all created and updated documentation files.

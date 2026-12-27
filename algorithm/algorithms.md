@@ -2,6 +2,8 @@
 
 Both coordination modes route robots through ordered stops and back to parking. Atomic mode reserves resources for the round trip. Timed mode reserves positions along a trajectory and controls progress with a shared clock.
 
+[Quick start](../README.md#quick-start) · [Runtime architecture](../REFERENCE.md#system-architecture) · [Test commands](../REFERENCE.md#testing-and-validation)
+
 ## System workflow
 
 ```mermaid
@@ -10,11 +12,14 @@ flowchart TD
     Route --> Mode{Coordination}
     Mode -->|Atomic| Bundle[Request route bundle]
     Bundle --> Grant{Valid token?}
-    Grant -->|No| Wait[Wait or retain blocked ownership]
+    Grant -->|Pending| Wait[Keep request priority]
+    Wait --> Grant
+    Grant -->|Owner timeout| Block[Retain blocked resources]
     Grant -->|Yes| Nav[Waypoint navigation and local stop checks]
     Mode -->|Timed| Search[Search departure slots]
     Search --> Fit{Clear trajectory?}
-    Fit -->|No| Later[Continue search or wait for plan change]
+    Fit -->|No| Later[Try a later slot or wait for a plan change]
+    Later --> Search
     Fit -->|Yes| Track[Advance common phase and track reference]
     Nav --> Home[Check return to parking]
     Track --> Home
@@ -25,7 +30,9 @@ flowchart TD
 
 [Graph](../planning/graph.py) resolves station aliases, stores directed connections and adds reverse links for bidirectional edges. [A*](../planning/astar.py) minimizes cumulative edge length in metres with straight-line distance to the goal as its heuristic. Speed limits affect execution. Unreachable goals raise an error.
 
-The [atomic manager](../fleet/fleet_manager.py) requests non-parking nodes, direction-independent edge keys and applicable zones as a bundle. Requests compete in receipt order, with robot ID as the tie-breaker. A timeout blocks the owner's resources. Release requires matching ownership, a current token and verified clearance. See [atomic implementation](../docs/IMPLEMENTATION.md).
+The [atomic manager](../fleet/fleet_manager.py) requests non-parking nodes, direction-independent edge keys and applicable zones as a bundle. The [traffic manager](../fleet/traffic_manager.py) orders requests by first receipt time and then by robot ID. An older request keeps priority on intersecting resources. Disjoint bundles may proceed concurrently.
+
+The [reservation table](../fleet/reservation_table.py) retains ownership after a heartbeat timeout. A release requires the current token, a completed trip and a fresh, valid pose. The estimated distance to home must be within the arrival tolerance plus pose uncertainty. Every non-parking node must be farther away than the sum of the robot radius, safety margin and uncertainty.
 
 The [atomic stop check](../robot/safety_controller.py) considers pose validity, age and grant validity before obstacle clearance. For speed $v$, acceleration setting $a$, step $\Delta t$ and margin $m$, its clearance threshold in metres is
 
@@ -153,4 +160,4 @@ A timed fault latches across the fleet, freezes phase and reduces commanded spee
 - Nominal acceptance requires all tasks complete, no faults, no geometric or native collisions and no reservation violations.
 - Expected-fault acceptance requires a fault and blocked resources with the same collision and violation checks.
 
-See [test commands](../docs/TEST_COMMANDS.md). The sampled model and configured braking limits provide simulation evidence only. They do not establish worst-case latency, physical traction or certified stopping distances.
+See [test commands and recorded results](../REFERENCE.md#testing-and-validation). The sampled model and configured braking limits provide simulation evidence only. They do not establish worst-case latency, physical traction or certified stopping distances.
