@@ -1,0 +1,7 @@
+{
+  "accepted": true,
+  "unit_tests": 34,
+  "coppelia_demo_runs": 3,
+  "mock_regression_runs": 5,
+  "interactive_verified": true
+}

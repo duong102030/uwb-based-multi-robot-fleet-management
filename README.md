@@ -1,119 +1,121 @@
-# UWB warehouse fleet — CoppeliaSim Edu
+# UWB-Based Multi-Robot Fleet Management
 
-Kho 18 × 12 m, 4 cụm kệ, 5 trạm, giao lộ X1/X2, 4 UWB anchors và 3 AMR mặc định. Scene chứa 10 robot để bật theo cấu hình. Fleet Manager Python dùng ZeroMQ, A*, reservation node/edge/zone, safety độc lập, định vị L0–L3, truyền thông delay/loss/duplicate và dashboard.
+Coordinate up to ten autonomous mobile robots in an 18 × 12 m warehouse. The default demo uses simulated ultra-wideband (UWB) ranges to guide three robots from parking to pickup and delivery stations and back. Run the Python model locally or watch the fleet in CoppeliaSim.
 
-## Chạy ngay trên máy của bạn
+[Quick start](#quick-start) · [3D demo](#run-the-3d-demo) · [Live tasks](#dispatch-a-task) · [Documentation](#documentation)
 
-Môi trường Python đã được tạo trong .venv. Mở Terminal:
+![CoppeliaSim warehouse with parking bays, storage racks and shared aisles](docs/warehouse_overview.png)
 
-~~~bash
-cd /home/rsc/Documents/Work_for_self/coppeliarobotics_simulation
-./run_demo.sh
-~~~
+## Quick start
 
-Lệnh này mở CoppeliaSim, nạp scene và chạy Fleet Manager. Vào **http://127.0.0.1:8080** để xem dashboard bản đồ/trạng thái. Robot lấy/trả hàng rồi trở về ô đỗ; demo kết thúc khi 3 nhiệm vụ hoàn tất. Ctrl+C trong Terminal để dừng. Simulator do launcher tạo sẽ được đóng khi lệnh kết thúc.
+Use Python 3.12 or 3.13 with `pip` and `venv`. The mock backend runs without CoppeliaSim. Clone the repository or open an existing checkout, then run all commands from its root.
 
-Để giữ cửa sổ CoppeliaSim và thao tác project, dùng hai Terminal.
+```bash
+git clone https://github.com/duong102030/uwb-based-multi-robot-fleet-management.git
+cd uwb-based-multi-robot-fleet-management
+```
 
-## Mở scene và chạy bằng hai Terminal
+### Windows PowerShell
 
-**Terminal 1:**
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe main.py --backend mock --scenario demo
+```
 
-~~~bash
-cd /home/rsc/Documents/Work_for_self/coppeliarobotics_simulation
-./open_project.sh
-~~~
+### Ubuntu Bash or Windows Git Bash
 
-Hoặc mở CoppeliaSim, chọn **File → Open scene…**, chọn:
+On Ubuntu, install `python3-venv` if needed. In Git Bash on Windows, replace `.venv/bin/python` with `.venv/Scripts/python.exe` in Bash examples.
 
-~~~text
-/home/rsc/Documents/Work_for_self/coppeliarobotics_simulation/simulation/warehouse.ttt
-~~~
-
-Trong scene hierarchy, mở Warehouse để thấy Environment, Racks, Stations, Traffic, Navigation, UWB, Robots, Cameras và FleetBridge. Camera mặc định nhìn tổng quan kho. Robot xanh/cam/tím; X1/X2 có màu và panel nhãn trạng thái.
-
-**Terminal 2:**
-
-~~~bash
-cd /home/rsc/Documents/Work_for_self/coppeliarobotics_simulation
-.venv/bin/python main.py --backend coppelia --scenario demo --realtime --dashboard 8080
-~~~
-
-Giữ simulation ở **Stopped** trước khi chạy lệnh. Python nạp lại scene gốc, tự Start, tiến từng bước và Stop. Bấm Play riêng chỉ mở simulation, không tự phân công nhiệm vụ. Chỉ chạy một Fleet Manager cho mỗi simulator.
-
-## Cài lại / chuyển máy
-
-Ubuntu 24.04, Python 3.12, CoppeliaSim Edu 4.10.0 rev0:
-
-~~~bash
+```bash
 ./setup.sh
-export COPPELIASIM_ROOT="/đường/dẫn/CoppeliaSim_Edu_V4_10_0_rev0_Ubuntu24_04"
-./run_demo.sh
-~~~
+.venv/bin/python main.py --backend mock --scenario demo
+```
 
-Launcher thêm .venv/bin vào PATH và chọn sandbox Lua, không yêu cầu cài Python package toàn hệ thống. Dependency được pin trong requirements.txt; test dependencies ở requirements-dev.txt.
+### Check the result
 
-## Các tùy chọn
+Look for `"accepted": true`, `"tasks_completed": 3`, zero collisions and zero reservation violations. The `results` field points to a new run directory containing `metrics.json`, `tasks.csv`, `manifest.json` and local telemetry.
 
-~~~bash
-./run_demo.sh tc02_x1
-./run_demo.sh tc05_obstacle
-./run_demo.sh tc06_uwb_l2
-./run_demo.sh tc08_heartbeat
-./run_demo.sh fleet10
-~~~
+To watch the mock run in a browser, repeat the last command with `--realtime --dashboard-auto`. Open the URL printed after `Dashboard:` while the controller is running.
 
-Có 15 scenario trong config/scenarios. Với simulator đã mở, đổi --scenario, thêm --seed 43 hoặc --duration 300. Bỏ --realtime để chạy nhanh và tắt viewport trong thời gian kiểm thử; thêm --render nếu muốn xem ở chế độ nhanh.
+## Run the 3D demo
 
-- config/warehouse.json: tọa độ, graph, anchors, stations, parking.
-- config/robots.json: footprint, tốc độ, gia tốc, tolerance, timeout, động học bánh.
-- Scenario: robot count, task queue, service time, localization và communication impairments.
-- L0: ground truth; L1: Gaussian noise vị trí; L2: range 3D + multilateration 2D, biết độ cao tag; L3: NLOS bias/outliers.
-- Yaw lấy từ simulator ở mọi mode, UWB không đo hướng.
-- tc06_uwb_bad và tc08_heartbeat: kết quả mong đợi là FAULT/BLOCKED an toàn.
+Install CoppeliaSim Edu 4.10.0 rev0 separately on the same desktop as Python. The [warehouse scene](simulation/warehouse.ttt) is included. Leave the simulator closed so the launcher can start its own instance on TCP port 23000.
 
-## Kiểm thử và tái lập
+After setup, use either command below for your shell.
 
-~~~bash
-.venv/bin/python -m pytest -q
-.venv/bin/python tools/run_suite.py --backend mock --seeds 42 43 44
-.venv/bin/python tools/with_sim.py --gui -- .venv/bin/python tools/run_suite.py --backend coppelia
-~~~
+**Bash**
 
-Mock kiểm thử logic độc lập, không thay thế bằng chứng CoppeliaSim. Mỗi run ghi vào results: manifest cấu hình/phiên bản, telemetry.csv, events.jsonl, tasks.csv và metrics.json. Suite ghi results/suite_<backend>.json. Bộ kết quả chốt nằm ở results/suite_coppelia_final.json; các lần thử lỗi/ngắt trước đó được giữ riêng để truy vết. Exit code 0 khi đạt nghiệm thu; 2 khi không đạt.
+```bash
+./run_demo.sh demo
+```
 
-Dựng lại scene/model sau khi đổi hình học hoặc Lua bridge:
+**PowerShell**
 
-~~~bash
-.venv/bin/python tools/with_sim.py --gui -- .venv/bin/python tools/build_scene.py
-~~~
+```powershell
+$python = '.\.venv\Scripts\python.exe'
+& $python tools/with_sim.py --gui -- $python main.py --backend coppelia --scenario demo --realtime --dashboard-auto
+```
 
-Model simulation/models/amr.ttm mở bằng **File → Load model…**. Fleet controller dùng naming/graph của scene warehouse; thả model vào scene khác chưa tự tạo task/graph.
+At the prompt, enter the installation folder or executable path. Press Enter to reuse the suggested path. The launcher stores the selection in `.local/coppeliasim.json`.
 
-## Thiết kế và giới hạn
+Open the printed dashboard URL. The launcher prefers `http://127.0.0.1:8080` and can choose another free port. The controller advances the simulation and exits after the demo finishes. The launcher then closes its simulator.
 
-Robot **kinematic**: cập nhật pose qua vận tốc, hoạt họa 4 joint bằng động học mecanum, có chassis/rollers/proximity sensors/tag. Chưa kiểm chứng torque, ma sát roller, trượt hoặc phanh động lực học.
+## Dispatch a task
 
-Reservation cấp nguyên bundle hành trình, gồm đường về ô đỗ. Chỉ cấp khi toàn bộ node, edge vô hướng và zone đều rảnh. FIFO ưu tiên yêu cầu cũ trên tài nguyên giao nhau để ngăn starvation. Chính sách này loại bỏ hold-and-wait và head-on. Route không giao nhau có thể chạy đồng thời; route giao nhau thường chạy lần lượt. Chưa tối ưu throughput bằng reservation theo thời gian.
+Start an idle fleet with one of the commands below. For the 3D version, use `./run_demo.sh interactive` in Bash or change `--scenario demo` to `--scenario interactive` in the PowerShell launcher above.
 
-ENTER/EXIT dùng footprint và uncertainty. Zone đã thoát đổi về RESERVED, vẫn giữ bundle đến khi về parking và RELEASE hợp lệ. Token cũ/trùng không giải phóng quyền khác. Heartbeat timeout giữ BLOCKED. Phục hồi baseline bằng dừng simulator, kiểm tra sự cố và khởi chạy lại scene ban đầu; không tự xóa khóa trong phiên đang chạy.
+**PowerShell**
 
-Local Safety dùng proximity sensor CoppeliaSim cộng cảm biến hình học lý tưởng theo hướng chuyển động để bù blind spots; mock chỉ dùng cảm biến lý tưởng. Ground truth cho cảm biến này mô phỏng đo môi trường, không sửa pose định vị. Navigation và kiểm tra RELEASE dùng nguồn localization đã chọn. Evaluator đọc ground truth riêng để tính clearance/collision/reservation violations. Vật cản được khai báo trong scenario đóng cạnh liên quan đối với yêu cầu mới; robot đã có quyền dùng local stop.
+```powershell
+.\.venv\Scripts\python.exe main.py --backend mock --scenario interactive --realtime --dashboard-auto
+```
 
-Dừng kinematic có hiệu lực ngay tại timestep; khoảng phát hiện tính bảo thủ theo tốc độ/gia tốc. Không suy ra bảo đảm dừng robot thật. Clearance dùng hình tròn bao footprint bán kính 0.40 m; simulator còn kiểm tra collision chassis với nhóm vật cản.
+**Bash**
 
-Dashboard giám sát chỉ đọc. Điều phối phân tán, ROS 2, firmware STM32/ESP32, phần cứng UWB và mecanum động lực học chính xác chưa triển khai. Xem docs/IMPLEMENTATION.md và docs/VALIDATION.md để đối chiếu REFERENCE.
+```bash
+.venv/bin/python main.py --backend mock --scenario interactive --realtime --dashboard-auto
+```
 
-## Xử lý lỗi
+Open the printed URL. The dashboard labels are in Vietnamese.
 
-- Port 23000 đã dùng: dùng simulator đang mở + Terminal 2 hoặc đóng phiên cũ. Launcher không dừng ứng dụng khác.
-- ZeroMQ timeout: kiểm tra CoppeliaSim và addon Connectivity → ZMQ remote API server, cổng khớp --port; dùng launcher --gui.
-- Simulation đã chạy: nhấn Stop, đợi dừng hẳn rồi chạy Python.
-- Python wrapper thiếu zmq/cbor2: dùng open_project.sh hoặc launcher để chọn .venv và sandbox Lua.
-- Robot WAITING: xem owner X1/X2; baseline giữ cả route đến khi về parking.
-- FAULT/BLOCKED: xem events.jsonl. Đây là hành vi mong đợi trong testcase lỗi. Chạy demo để reset thí nghiệm.
-- Sau khi sửa config hình học: dựng lại scene. Runner nạp scene trên đĩa; lưu chỉnh sửa GUI có chủ đích trước khi chạy.
+1. Select `AMR_01` and choose `Pickup_A` in **Trạm**.
+2. Set a payload such as 100 kg and click **Giao nhiệm vụ**.
+3. Wait for `APPLIED` to confirm dispatch. The completed count increases after the robot returns to parking.
+4. During motion, try **Tạm dừng** (pause) and **Tiếp tục** (resume). The fleet slows gradually.
 
-Tham khảo [ZeroMQ API chính thức](https://manual.coppeliarobotics.com/en/zmqRemoteApiOverview.htm) và [Scenes and Models](https://manual.coppeliarobotics.com/en/scenesAndModels.htm).
+The interactive run stays open after delivery. Press Ctrl+C in the controller terminal to end it early. Use the [HTTP API](REFERENCE.md#dashboard-api) for tasks with multiple stops.
 
-![Ảnh render tổng quan từ scene CoppeliaSim](docs/warehouse_overview.png)
+## Choose a scenario
+
+Pass a [scenario name](config/scenarios) to `--scenario` or as the first argument to `./run_demo.sh`.
+
+| Scenario | What to observe |
+| --- | --- |
+| `demo` | Timed motion with 1,000, 600 and 0 kg payloads |
+| `interactive` | Live dispatch and pause controls |
+| `tc01_single` | One round trip using ground truth |
+| `demo_legacy` | Atomic reservations held for the whole trip |
+| `tc08_heartbeat` | Expected fault with blocked resources |
+| `fleet10` | All ten robots active |
+
+## Run the tests
+
+Run `.\.venv\Scripts\python.exe -m pytest -q` in PowerShell or `.venv/bin/python -m pytest -q` in Ubuntu Bash. The [test guide](REFERENCE.md#testing-and-validation) covers scenario suites, dashboard checks and scene validation.
+
+## Troubleshooting
+
+| Symptom | Action |
+| --- | --- |
+| Missing Python package | Repeat setup for your OS and use the project interpreter. |
+| Simulator port 23000 is busy | Close your previous session or [attach to a stopped simulator](REFERENCE.md#attach-to-a-stopped-simulator). |
+| Dashboard closes after delivery | Check the terminal for the final result. Use `interactive` for ongoing dispatch. |
+| Run fails | Compare `faults`, task counts and violations in `metrics.json` with the [scenario criteria](algorithm/algorithms.md#testing-and-validation). |
+
+## Documentation
+
+- [Project reference](REFERENCE.md) covers architecture, configuration, HTTP commands and output files.
+- [Algorithms](algorithm/algorithms.md) explains routing, reservations, UWB localization and motion control.
+- [Recorded results](REFERENCE.md#recorded-results) links to historical simulation and test reports.
+
+**Simulation scope.** Station service represents loading and unloading. Motion is kinematic. The model cannot establish physical braking performance, radio accuracy or hardware safety.

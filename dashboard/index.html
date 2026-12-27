@@ -1,16 +1,78 @@
-<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Warehouse Fleet</title>
-<style>body{background:#101c29;color:#eaf0f5;font:16px system-ui;margin:24px}h1{font-size:26px;margin-bottom:8px}.grid{display:grid;grid-template-columns:2fr 1fr;gap:24px}svg{background:#182b3b;width:100%;border:1px solid #395165;border-radius:14px}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:12px 8px;border-bottom:1px solid #304456}.muted{color:#9db3c6}#summary{margin:18px 0;font-size:19px}@media(max-width:900px){.grid{grid-template-columns:1fr}}text{font:2.6px system-ui}</style>
-<h1>UWB · Warehouse Fleet</h1><div class="muted">CoppeliaSim · Đội robot vận chuyển hàng trong kho</div><div id="summary">Đang kết nối…</div><div class="grid"><svg id="map" viewBox="-100 -67 200 134" aria-label="Sơ đồ kho và robot"></svg><div><table><thead><tr><th>Robot</th><th>Trạng thái</th><th>Nhiệm vụ</th></tr></thead><tbody id="rows"></tbody></table><p id="zones"></p><p class="muted">Bản đồ hiển thị ground truth để giám sát. Bộ điều khiển dùng nguồn định vị trong cấu hình thí nghiệm.</p></div></div>
-<script>
-const NS='http://www.w3.org/2000/svg';function el(tag,attrs,text){const n=document.createElementNS(NS,tag);for(const [k,v]of Object.entries(attrs))n.setAttribute(k,v);if(text)n.textContent=text;return n}
-async function update(){try{const s=await(await fetch('/api/state')).json();if(!s.warehouse)return;document.querySelector('#summary').textContent='Thời gian mô phỏng: '+s.time_s.toFixed(1)+' s · Hoàn thành: '+s.completed+'/'+s.total;
-const map=document.querySelector('#map');map.replaceChildren();const w=s.warehouse;map.append(el('rect',{x:-90,y:-60,width:180,height:120,fill:'none',stroke:'#688092','stroke-width':1}));
-for(const e of w.edges){const a=w.nodes[e.from],b=w.nodes[e.to];map.append(el('line',{x1:a.x*10,y1:-a.y*10,x2:b.x*10,y2:-b.y*10,stroke:'#354e61','stroke-width':1}))}
-for(const r of w.racks){map.append(el('rect',{x:(r.x-r.size[0]/2)*10,y:-(r.y+r.size[1]/2)*10,width:r.size[0]*10,height:r.size[1]*10,fill:'#667c8e',rx:1}));map.append(el('text',{x:r.x*10,y:-r.y*10,fill:'white','text-anchor':'middle'},r.id))}
-const colors={FREE:'#33c781',RESERVED:'#ffbc43',OCCUPIED:'#f35b68',BLOCKED:'#7c8490'};
-for(const [z,v]of Object.entries(w.zones)){const st=s.zones[z]?.state||'FREE';map.append(el('rect',{x:(v.x-1)*10,y:-(v.y+1)*10,width:20,height:20,fill:colors[st],opacity:.25}));map.append(el('text',{x:v.x*10,y:-v.y*10-6,fill:colors[st],'text-anchor':'middle'},z))}
-for(const [name,id]of Object.entries(w.stations)){const p=w.nodes[id];map.append(el('text',{x:p.x*10,y:-p.y*10+7,fill:'#b8d2e6','text-anchor':'middle'},name))}
-const rows=document.querySelector('#rows');rows.replaceChildren();for(const [id,r]of Object.entries(s.robots)){map.append(el('circle',{cx:r.pose[0]*10,cy:-r.pose[1]*10,r:3.4,fill:r.safety?'#f66':'#41d5e1'}));map.append(el('text',{x:r.pose[0]*10,y:-r.pose[1]*10-4,fill:'white','text-anchor':'middle'},id));const tr=document.createElement('tr');for(const text of [id,r.safety||r.state,r.task||'—']){const td=document.createElement('td');td.textContent=text;tr.append(td)}rows.append(tr)}
-document.querySelector('#zones').textContent=Object.entries(w.zones).map(([z])=>z+': '+(s.zones[z]?.state||'FREE')+' ('+(s.zones[z]?.owner||'—')+')').join(' · ');
-}catch(e){document.querySelector('#summary').textContent='Chờ Fleet Manager kết nối…'}}setInterval(update,500);update();
-</script></html>
+<!doctype html>
+<!-- Local fleet dashboard. The Python server owns the API; HTTP receipts are not task completion. -->
+<html lang="vi">
+
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Warehouse Fleet</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/app.js" defer></script>
+  </head>
+
+  <body>
+    <header>
+      <h1>UWB · Warehouse Fleet</h1>
+      <p class="muted">CoppeliaSim · Đội robot vận chuyển hàng trong kho</p>
+      <p id="summary" role="status" aria-live="polite">Đang kết nối…</p>
+    </header>
+
+    <main>
+      <section aria-label="Giao nhiệm vụ">
+        <form id="dispatch">
+          <label for="robot">Robot</label>
+          <select id="robot" name="robot" required></select>
+
+          <label for="station">Trạm</label>
+          <select id="station" name="station" required></select>
+
+          <label for="payload">Tải (kg)</label>
+          <input id="payload" name="payload_kg" type="number" min="0" max="1500" value="0" required>
+
+          <button type="submit" disabled>Giao nhiệm vụ</button>
+          <button id="pause" type="button" disabled>Tạm dừng</button>
+          <button id="resume" type="button" disabled>Tiếp tục</button>
+        </form>
+        <p id="feedback" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="overlays" aria-label="Tùy chọn bản đồ">
+        <label><input id="routes" type="checkbox" checked> Hiện tuyến dự kiến</label>
+        <label><input id="distances" type="checkbox"> Hiện D safety theo hướng vận tốc</label>
+        <label><input id="truth" type="checkbox"> Hiện ground truth để đối chiếu</label>
+      </section>
+
+      <div class="grid">
+        <section aria-label="Bản đồ kho">
+          <svg id="map" viewBox="-100 -67 200 134" role="img" aria-label="Sơ đồ kho và robot"></svg>
+        </section>
+
+        <section aria-label="Trạng thái đội robot">
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Robot</th>
+                  <th scope="col">Trạng thái</th>
+                  <th scope="col">Nhiệm vụ</th>
+                  <th scope="col">v / tải</th>
+                  <th scope="col">D / gap</th>
+                  <th scope="col">Định vị</th>
+                </tr>
+              </thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+
+          <p id="zones"></p>
+          <p id="queue" class="muted"></p>
+
+          <p class="muted">
+            Bản đồ chính: vị trí ước lượng. Vòng nét đứt: ground truth khi bật đối chiếu.
+            Pause là yêu cầu vận hành, không thay thế dừng khẩn cấp.
+          </p>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>

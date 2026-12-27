@@ -1,0 +1,26 @@
+{
+  "minimum_robot_gap_m": 0.20186712091456127,
+  "max_simultaneously_moving": 3,
+  "concurrent_motion_s": 71.44999999999808,
+  "maximum_speed_mps": 1.3059374911319122,
+  "coordination": "timed",
+  "accepted": true,
+  "tasks_total": 3,
+  "tasks_completed": 3,
+  "task_success_rate": 1.0,
+  "duration_sim_s": 94.39999999999678,
+  "throughput_tasks_per_hour": 114.40677966102083,
+  "collision_count": 0,
+  "native_collision_count": 0,
+  "reservation_violations": 0,
+  "minimum_clearance_m": 0.09923312964066378,
+  "localization_rmse_m": 0.00556712598034608,
+  "max_reservation_wait_s": 8.5,
+  "faults": [],
+  "blocked_resources": 0,
+  "event_counts": {
+    "TASK_ASSIGN": 3,
+    "TIMED_GRANT": 3,
+    "TASK_COMPLETED": 3
+  }
+}

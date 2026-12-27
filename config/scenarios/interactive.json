@@ -1,0 +1,28 @@
+{
+  "duration_s": 3600,
+  "seed": 42,
+  "robots": 3,
+  "localization": {
+    "mode": "L2",
+    "sigma_m": 0.005,
+    "delay_s": 0.1,
+    "update_s": 0.1,
+    "max_uncertainty_m": 0.08
+  },
+  "transport": {
+    "delay_s": 0,
+    "loss": 0,
+    "duplicate": 0
+  },
+  "tasks": [],
+  "service_s": 1,
+  "name": "interactive",
+  "coordination": "timed",
+  "robot_overrides": {
+    "max_speed_mps": 2.0,
+    "tracking_envelope_m": 0.08,
+    "safety_margin_m": 0.08
+  },
+  "edge_speed_mps": 2.0,
+  "interactive": true
+}

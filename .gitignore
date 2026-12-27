@@ -48,3 +48,4 @@ core.[0-9]*
 
 # Scene/model assets are required and intentionally tracked:
 # simulation/warehouse.ttt, simulation/models/*.ttm
+.local/

@@ -1,0 +1,14 @@
+{
+  "accepted": true,
+  "backend": "coppelia",
+  "output_root": "/tmp/rules_scene_tools_nnuj05k4",
+  "scene_bytes": 1284883,
+  "model_bytes": 118601,
+  "capture_bytes": 19241,
+  "bridge_source_matches": true,
+  "sensor_size_px": [
+    1280,
+    800
+  ],
+  "repository_scene_model_image_replaced": false
+}

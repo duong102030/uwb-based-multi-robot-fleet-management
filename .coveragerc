@@ -1,0 +1,18 @@
+# Measure Python application code, including scenario child processes.
+# No acceptance threshold is imposed before establishing a measured baseline.
+[run]
+branch = True
+source = .
+relative_files = True
+parallel = True
+patch = subprocess
+omit =
+    tests/*
+    .venv/*
+    venv/*
+    .local/*
+
+[report]
+show_missing = True
+precision = 2
+include_namespace_packages = True

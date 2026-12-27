@@ -1,0 +1,37 @@
+{
+  "accepted": true,
+  "backend": "coppelia",
+  "http_tasks_applied": true,
+  "pause_resume_verified": true,
+  "paused_phase_s": 2.838375000000001,
+  "metrics": {
+    "results": "/home/rsc/Documents/Work_for_self/coppeliarobotics_simulation/results/20261102T045338982908Z_interactive_coppelia_s42",
+    "minimum_robot_gap_m": 3.8321103599664372,
+    "max_simultaneously_moving": 3,
+    "concurrent_motion_s": 12.700000000000045,
+    "maximum_speed_mps": 1.3046214704213523,
+    "coordination": "timed",
+    "accepted": true,
+    "tasks_total": 3,
+    "tasks_completed": 3,
+    "task_success_rate": 1.0,
+    "duration_sim_s": 120.04999999999532,
+    "throughput_tasks_per_hour": 89.9625156184958,
+    "collision_count": 0,
+    "native_collision_count": 0,
+    "reservation_violations": 0,
+    "minimum_clearance_m": 0.0980557876617899,
+    "localization_rmse_m": 0.005432411589474563,
+    "max_reservation_wait_s": 0.0,
+    "faults": [],
+    "blocked_resources": 0,
+    "event_counts": {
+      "TASK_SUBMITTED": 3,
+      "TASK_ASSIGN": 3,
+      "TIMED_GRANT": 3,
+      "PAUSE_REQUEST": 1,
+      "RESUME_REQUEST": 1,
+      "TASK_COMPLETED": 3
+    }
+  }
+}

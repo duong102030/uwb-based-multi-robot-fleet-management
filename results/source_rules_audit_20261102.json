@@ -1,0 +1,2597 @@
+{
+  "audit_type": "Static source review against repository AGENTS.md; no source modifications or runtime validation in this turn",
+  "created_utc": "2026-11-02T04:27:43.625306+00:00",
+  "rules_sha256": "6416b4d162a72a245bb1a006b3619dd54a8a2e65f7d04a12a5205110c3712a60",
+  "conclusion": "NOT fully compliant",
+  "documentation_policy": "Python PEP 257 with Args/Returns/Raises for nontrivial interfaces; JavaScript JSDoc; Lua/Bash contract comments. AGENTS.md does not mandate a Doxygen toolchain or @brief syntax.",
+  "scope": {
+    "python": 49,
+    "other_source": 8,
+    "json_configuration_files": 19,
+    "excluded": [
+      ".venv",
+      "generated results telemetry",
+      "binary scene/model internals"
+    ]
+  },
+  "summary": {
+    "production": {
+      "python_files": 45,
+      "nonempty_modules": 38,
+      "function_or_method_count": 158,
+      "empty_init_files": 7,
+      "class_count": 27,
+      "missing_class_docstring": 22,
+      "missing_module_docstring": 11,
+      "missing_function_or_method_docstring": 50
+    },
+    "tests": {
+      "python_files": 4,
+      "nonempty_modules": 4,
+      "missing_module_docstring": 2,
+      "function_or_method_count": 67,
+      "missing_function_or_method_docstring": 64,
+      "class_count": 2,
+      "missing_class_docstring": 2
+    }
+  },
+  "manual_findings": [
+    {
+      "id": "DOC-01",
+      "priority": "P2",
+      "rules": [
+        2,
+        10,
+        12
+      ],
+      "finding": "Production classes lack class docstrings; constructor docstrings do not document the class itself.",
+      "locations": [
+        [
+          "adapters/coppeliasim_adapter.py",
+          21
+        ],
+        [
+          "adapters/mock_adapter.py",
+          6
+        ],
+        [
+          "fleet/fleet_manager.py",
+          13
+        ],
+        [
+          "fleet/parallel_fleet.py",
+          15
+        ],
+        [
+          "planning/timed_trajectory.py",
+          7
+        ],
+        [
+          "planning/timed_trajectory.py",
+          21
+        ],
+        [
+          "planning/timed_trajectory.py",
+          68
+        ],
+        [
+          "tools/run_logger.py",
+          13
+        ]
+      ],
+      "action": "Document class responsibility, owned state/resources, lifecycle, threading and important attributes. See complete AST inventory for all 22 classes."
+    },
+    {
+      "id": "DOC-02",
+      "priority": "P2",
+      "rules": [
+        2,
+        5,
+        10
+      ],
+      "finding": "Nontrivial integration methods have summary-only docstrings and omit parameter/result schemas, units, reference frames and errors.",
+      "locations": [
+        [
+          "adapters/coppeliasim_adapter.py",
+          24
+        ],
+        [
+          "adapters/coppeliasim_adapter.py",
+          69
+        ],
+        [
+          "adapters/coppeliasim_adapter.py",
+          82
+        ],
+        [
+          "adapters/coppeliasim_adapter.py",
+          94
+        ],
+        [
+          "fleet/parallel_fleet.py",
+          41
+        ],
+        [
+          "planning/timed_trajectory.py",
+          79
+        ],
+        [
+          "tools/dashboard.py",
+          161
+        ]
+      ],
+      "action": "Add applicable Args/Returns/Raises; for generators describe yields and StopIteration result. Document exact boundary payloads, simulation/phase clocks, borrowed versus copied state and side effects. Add practical public type hints."
+    },
+    {
+      "id": "DOC-03",
+      "priority": "P2",
+      "rules": [
+        2,
+        3
+      ],
+      "finding": "Atomic routing/protocol/localization modules and core interfaces are undocumented.",
+      "locations": [
+        [
+          "communication/message.py",
+          1
+        ],
+        [
+          "fleet/reservation_table.py",
+          1
+        ],
+        [
+          "fleet/traffic_manager.py",
+          1
+        ],
+        [
+          "fleet/task_scheduler.py",
+          1
+        ],
+        [
+          "fleet/robot_registry.py",
+          1
+        ],
+        [
+          "planning/astar.py",
+          1
+        ],
+        [
+          "planning/conflict_detector.py",
+          1
+        ],
+        [
+          "robot/robot_agent.py",
+          1
+        ],
+        [
+          "robot/navigation.py",
+          1
+        ],
+        [
+          "robot/mecanum_controller.py",
+          1
+        ],
+        [
+          "localization/ground_truth.py",
+          1
+        ]
+      ],
+      "action": "Add module purpose and interface contracts; comment FIFO fairness, token fencing, retained locks, retry/order behavior and evaluator-only truth fields at their owning code."
+    },
+    {
+      "id": "NAME-01",
+      "priority": "P2",
+      "rules": [
+        1,
+        2
+      ],
+      "finding": "Ambiguous local names and state names remain; identifiers generally follow snake_case/PascalCase but often lack subject, property or units.",
+      "locations": [
+        [
+          "adapters/coppeliasim_adapter.py",
+          84
+        ],
+        [
+          "adapters/mock_adapter.py",
+          35
+        ],
+        [
+          "fleet/fleet_manager.py",
+          78
+        ],
+        [
+          "tools/capture_scene.py",
+          9
+        ]
+      ],
+      "examples": {
+        "dist": "clearance_m",
+        "speed": "robot_speed_mps",
+        "m": "message",
+        "a": "agent",
+        "p": "robot_pose",
+        "c in MockAdapter.step": "world_velocity_command"
+      },
+      "action": "Improve internal locals with call-site review; document established public attributes self.c/self.s and preserve API fields, callbacks and clear mathematical notation. Existing adapter methods read/start/step are not automatic rename targets."
+    },
+    {
+      "id": "FORMAT-01",
+      "priority": "P2",
+      "rules": [
+        4,
+        6
+      ],
+      "finding": "Thirteen production modules still contain statement separators; inline branches/functions and densely packed expressions also remain.",
+      "locations": [
+        [
+          "fleet/reservation_table.py",
+          9
+        ],
+        [
+          "fleet/traffic_manager.py",
+          5
+        ],
+        [
+          "planning/graph.py",
+          16
+        ],
+        [
+          "robot/adaptive_cruise.py",
+          14
+        ],
+        [
+          "robot/robot_agent.py",
+          7
+        ],
+        [
+          "tools/build_scene.py",
+          31
+        ],
+        [
+          "tools/capture_scene.py",
+          9
+        ]
+      ],
+      "action": "Expand human-maintained statement blocks and complex literals while preserving algorithms and integration identifiers; see per-file semicolon lines."
+    },
+    {
+      "id": "CONST-01",
+      "priority": "P2",
+      "rules": [
+        3,
+        7
+      ],
+      "finding": "Non-obvious policy/math constants lack local names or provenance comments, and configuration defaults are duplicated.",
+      "locations": [
+        [
+          "fleet/parallel_fleet.py",
+          102
+        ],
+        [
+          "fleet/parallel_fleet.py",
+          139
+        ],
+        [
+          "planning/timed_trajectory.py",
+          33
+        ],
+        [
+          "communication/transport.py",
+          30
+        ],
+        [
+          "robot/navigation.py",
+          8
+        ],
+        [
+          "tools/build_scene.py",
+          105
+        ]
+      ],
+      "action": "Name or explain observer gain, departure lead, duplicate delay, quintic bounds and navigation gain. Use/document configured timestep; preserve existing numerical values. Mathematical coefficients need explanation, not blanket extraction of every literal."
+    },
+    {
+      "id": "IMPORT-01",
+      "priority": "P2",
+      "rules": [
+        11
+      ],
+      "finding": "Some production modules omit stdlib/third-party/local separation; tests contain ordinary function-local imports without runtime constraints.",
+      "locations": [
+        [
+          "adapters/mock_adapter.py",
+          2
+        ],
+        [
+          "fleet/fleet_manager.py",
+          2
+        ],
+        [
+          "planning/timed_trajectory.py",
+          2
+        ],
+        [
+          "localization/uwb_simulator.py",
+          2
+        ],
+        [
+          "tests/test_core.py",
+          54
+        ],
+        [
+          "tests/test_core.py",
+          66
+        ],
+        [
+          "tests/test_core.py",
+          79
+        ],
+        [
+          "tests/test_core.py",
+          84
+        ]
+      ],
+      "action": "Group dependencies and move ordinary test imports to module scope. Preserve verified direct-script path setup and optional backend loading."
+    },
+    {
+      "id": "WEB-01",
+      "priority": "P2",
+      "rules": [
+        2,
+        4
+      ],
+      "finding": "Frontend file separation is implemented, but several nontrivial functions still have summary-only JSDoc; inline conditional branches remain.",
+      "locations": [
+        [
+          "dashboard/app.js",
+          76
+        ],
+        [
+          "dashboard/app.js",
+          198
+        ],
+        [
+          "dashboard/app.js",
+          238
+        ]
+      ],
+      "action": "Document renderOptions/renderState/updateState arguments, side effects, return/error behavior where applicable. Expand inline branches without changing polling or receipt semantics."
+    },
+    {
+      "id": "LIFECYCLE-01",
+      "priority": "P2",
+      "rules": [
+        2,
+        7,
+        10
+      ],
+      "finding": "Shell entrypoints lack purpose/argument/side-effect headers; Lua callback reset and cleanup behavior is not documented at the callbacks.",
+      "locations": [
+        [
+          "setup.sh",
+          1
+        ],
+        [
+          "open_project.sh",
+          1
+        ],
+        [
+          "run_demo.sh",
+          1
+        ],
+        [
+          "simulation/scripts/fleet_bridge.lua",
+          195
+        ],
+        [
+          "simulation/scripts/fleet_bridge.lua",
+          207
+        ]
+      ],
+      "action": "Add concise lifecycle comments and describe received=-100 initialization sentinel. Preserve callback names and watchdog clock. No line-by-line narration is required."
+    },
+    {
+      "id": "TOOL-01",
+      "priority": "P2",
+      "rules": [
+        6,
+        10,
+        11
+      ],
+      "finding": "Scene build/capture helpers still have compressed orchestration and no explicit client cleanup; capture loads scene without the stopped-state guard used by builder/adapter.",
+      "locations": [
+        [
+          "tools/build_scene.py",
+          16
+        ],
+        [
+          "tools/build_scene.py",
+          19
+        ],
+        [
+          "tools/capture_scene.py",
+          8
+        ],
+        [
+          "tools/capture_scene.py",
+          10
+        ]
+      ],
+      "action": "Use explicit lifecycle/cleanup and document destructive scene-load/close/save effects. Verify stopped-state requirements before changing behavior. No simulator reproduction was performed in this audit."
+    },
+    {
+      "id": "TEST-01",
+      "priority": "P3",
+      "rules": [
+        2,
+        4,
+        11
+      ],
+      "finding": "Test helpers and test modules still carry documentation/format/import debt; static doc counts include test bodies and nested helpers.",
+      "locations": [
+        [
+          "tests/test_core.py",
+          1
+        ],
+        [
+          "tests/test_parallel.py",
+          1
+        ],
+        [
+          "tests/test_parallel.py",
+          23
+        ],
+        [
+          "tests/test_dashboard_routes.py",
+          83
+        ]
+      ],
+      "action": "Prioritize helper/fixture contracts and failure invariants. Do not add boilerplate comments restating every assertion or treat descriptive test names as proof of detailed API documentation."
+    }
+  ],
+  "python_inventory": [
+    {
+      "path": "main.py",
+      "group": "production",
+      "sha256": "89da107cb9736b16aee37b8150630bd072d1ea95ab513b7bb09ef0cde6e98a01",
+      "empty_module": false,
+      "missing_docstrings": [],
+      "single_line_docstrings": [
+        {
+          "kind": "function_or_method",
+          "name": "create_adapter",
+          "line": 25,
+          "text": "Load only the selected backend; mock must not import the simulator client."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "parser",
+          "line": 164,
+          "text": "Build the existing CLI with unchanged public argument names."
+        }
+      ],
+      "semicolon_lines": [],
+      "function_local_imports": []
+    },
+    {
+      "path": "adapters/__init__.py",
+      "group": "production",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "empty_module": true,
+      "missing_docstrings": [],
+      "single_line_docstrings": [],
+      "semicolon_lines": [],
+      "function_local_imports": []
+    },
+    {
+      "path": "adapters/coppeliasim_adapter.py",
+      "group": "production",
+      "sha256": "feb72be01cc65baedb3878f2f4a8762672cb1df38fbafa2703ebd665c0df4da5",
+      "empty_module": false,
+      "missing_docstrings": [
+        {
+          "kind": "class",
+          "name": "CoppeliaSimAdapter",
+          "line": 21
+        }
+      ],
+      "single_line_docstrings": [
+        {
+          "kind": "function_or_method",
+          "name": "__init__",
+          "line": 24,
+          "text": "Load a stopped scene and configure its bridge; close the client on failure."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "set_rendering",
+          "line": 59,
+          "text": "Remember/override viewport state for this run."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "start",
+          "line": 64,
+          "text": "Enable sole-client stepping and start simulation."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "read",
+          "line": 69,
+          "text": "Return simulation seconds and finite world XY/yaw snapshots."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "sensing",
+          "line": 82,
+          "text": "Combine proximity volumes with ideal geometry in the world command direction."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "step",
+          "line": 94,
+          "text": "Apply finite world velocities before exactly one owned simulation step."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "set_obstacle",
+          "line": 100,
+          "text": "Place or remove the existing scenario obstacle through the bridge."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "stop",
+          "line": 105,
+          "text": "Stop stepping and restore rendering, then close the owned client even on error."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "manifest",
+          "line": 121,
+          "text": "Return simulator version/scene identity and the kinematic sensor model."
+        }
+      ],
+      "semicolon_lines": [],
+      "function_local_imports": []
+    },
+    {
+      "path": "adapters/geometry.py",
+      "group": "production",
+      "sha256": "cb0fc524cda992e70d0e2cd19b5b20ff607c4e02344945bbf109fb4debf8e516",
+      "empty_module": false,
+      "missing_docstrings": [],
+      "single_line_docstrings": [
+        {
+          "kind": "function_or_method",
+          "name": "warehouse_half_extents",
+          "line": 11,
+          "text": "Return centered warehouse X/Y half extents from the geometry source of truth."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "clearance",
+          "line": 16,
+          "text": "Return signed minimum body clearance to walls, racks, peers and obstacle."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "directional_clearance",
+          "line": 28,
+          "text": "Sweep the body along world velocity; ideal sensing supplements proximity volumes."
+        }
+      ],
+      "semicolon_lines": [],
+      "function_local_imports": []
+    },
+    {
+      "path": "adapters/mock_adapter.py",
+      "group": "production",
+      "sha256": "6e1eb967662915fd21042a1bc1b154b7c1d93053e1b1e01f1baace1412f94128",
+      "empty_module": false,
+      "missing_docstrings": [
+        {
+          "kind": "class",
+          "name": "MockAdapter",
+          "line": 6
+        }
+      ],
+      "single_line_docstrings": [
+        {
+          "kind": "function_or_method",
+          "name": "__init__",
+          "line": 9,
+          "text": "Initialize active robot world poses at their configured parking nodes."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "start",
+          "line": 20,
+          "text": "No external resources are needed by the logic-only adapter."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "read",
+          "line": 24,
+          "text": "Return simulation seconds and copied world XY/yaw poses."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "sensing",
+          "line": 28,
+          "text": "Generate ideal geometric clearance in the commanded direction."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "step",
+          "line": 32,
+          "text": "Integrate finite world velocities with configured simulation dt."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "set_obstacle",
+          "line": 43,
+          "text": "Set the scenario obstacle used by ideal sensing."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "stop",
+          "line": 47,
+          "text": "The mock adapter has no external resources to release."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "manifest",
+          "line": 51,
+          "text": "Identify this evidence as mock, never as CoppeliaSim validation."
+        }
+      ],
+      "semicolon_lines": [],
+      "function_local_imports": []
+    },
+    {
+      "path": "communication/__init__.py",
+      "group": "production",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "empty_module": true,
+      "missing_docstrings": [],
+      "single_line_docstrings": [],
+      "semicolon_lines": [],
+      "function_local_imports": []
+    },
+    {
+      "path": "communication/message.py",
+      "group": "production",
+      "sha256": "a9387323842ff28c5a441392f4834550ff7c4caa9bd15cc39bfc0d8b108226be",
+      "empty_module": false,
+      "missing_docstrings": [
+        {
+          "kind": "module",
+          "line": 1
+        },
+        {
+          "kind": "class",
+          "name": "Message",
+          "line": 3
+        },
+        {
+          "kind": "function_or_method",
+          "name": "__post_init__",
+          "line": 9
+        }
+      ],
+      "single_line_docstrings": [],
+      "semicolon_lines": [],
+      "function_local_imports": []
+    },
+    {
+      "path": "communication/transport.py",
+      "group": "production",
+      "sha256": "69ee9e47862a02bfd4e6ed01d4d40c8e68bbae6f5cdf20d730f2a7236d7abc6f",
+      "empty_module": false,
+      "missing_docstrings": [
+        {
+          "kind": "class",
+          "name": "Transport",
+          "line": 7
+        }
+      ],
+      "single_line_docstrings": [
+        {
+          "kind": "function_or_method",
+          "name": "__init__",
+          "line": 9,
+          "text": "Validate impairment settings and seed the simulation-time packet queue."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "send",
+          "line": 22,
+          "text": "Schedule a protocol packet and possible same-sequence duplicate."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "_enqueue",
+          "line": 32,
+          "text": "Maintain deterministic order for equal delivery time/sequence."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "receive",
+          "line": 37,
+          "text": "Deliver packets whose simulation delivery timestamp has arrived."
+        }
+      ],
+      "semicolon_lines": [],
+      "function_local_imports": []
+    },
+    {
+      "path": "config/validation.py",
+      "group": "production",
+      "sha256": "e0a3a65cb6a79c2e288b4b0d74b0b82f90d218cc27d89a0a04d64c6e519469fd",
+      "empty_module": false,
+      "missing_docstrings": [],
+      "single_line_docstrings": [
+        {
+          "kind": "function_or_method",
+          "name": "require_number",
+          "line": 33,
+          "text": "Return a finite numeric value or raise ValueError; reject booleans."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "require_probability",
+          "line": 43,
+          "text": "Validate a probability in [0, 1]."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "reject_json_constant",
+          "line": 49,
+          "text": "Reject JSON extensions NaN/Infinity rather than passing them to control."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "parse_finite_float",
+          "line": 54,
+          "text": "Reject overflow literals such as 1e999 as well as named nonfinite constants."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "load_json",
+          "line": 59,
+          "text": "Load a strict JSON object; reject nonfinite literals and non-object roots."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "validate_motion_config",
+          "line": 67,
+          "text": "Validate required force/mass/traction values without inventing defaults."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "validate_localization_config",
+          "line": 78,
+          "text": "Validate localization mode, timing, noise and optional NLOS parameters."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "validate_transport_config",
+          "line": 90,
+          "text": "Validate simulated protocol delay and loss/duplicate probabilities."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "validate_scene_configuration",
+          "line": 206,
+          "text": "Preflight scene tools without connecting, clearing or saving simulator state."
+        }
+      ],
+      "semicolon_lines": [],
+      "function_local_imports": []
+    },
+    {
+      "path": "fleet/__init__.py",
+      "group": "production",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "empty_module": true,
+      "missing_docstrings": [],
+      "single_line_docstrings": [],
+      "semicolon_lines": [],
+      "function_local_imports": []
+    },
+    {
+      "path": "fleet/fleet_manager.py",
+      "group": "production",
+      "sha256": "5aaad4a457fd73c61b1feaaad3a64fdbd28688c5f503f2d3cbbb7a57f1b7b353",
+      "empty_module": false,
+      "missing_docstrings": [
+        {
+          "kind": "class",
+          "name": "FleetManager",
+          "line": 13
+        }
+      ],
+      "single_line_docstrings": [
+        {
+          "kind": "function_or_method",
+          "name": "__init__",
+          "line": 15,
+          "text": "Initialize the atomic scheduler, transport and per-robot localization."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "update_localization",
+          "line": 41,
+          "text": "Validate estimates; preserve last finite estimate for fault display only."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "emit",
+          "line": 54,
+          "text": "Record an event and enqueue protocol replies on simulation time."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "clear_to_release",
+          "line": 65,
+          "text": "Require a fresh estimate at home with the body clear of shared nodes."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "handle_messages",
+          "line": 76,
+          "text": "Apply token-fenced atomic protocol messages on the simulation thread."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "finish",
+          "line": 98,
+          "text": "Record completion after returning home and valid mode-specific release."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "tick",
+          "line": 108,
+          "text": "Compute one atomic control tick from world poses and simulation seconds."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "done",
+          "line": 210,
+          "text": "Return whether both the queue and active tasks are empty."
+        }
+      ],
+      "semicolon_lines": [],
+      "function_local_imports": []
+    },
+    {
+      "path": "fleet/parallel_fleet.py",
+      "group": "production",
+      "sha256": "0442558efd42bee5bf910701e2bf3b194cdd51027a7ce0723aa77a5dacfb316b",
+      "empty_module": false,
+      "missing_docstrings": [
+        {
+          "kind": "class",
+          "name": "ParallelFleet",
+          "line": 15
+        }
+      ],
+      "single_line_docstrings": [
+        {
+          "kind": "function_or_method",
+          "name": "__init__",
+          "line": 17,
+          "text": "Initialize simulation-thread-owned fleet, phase and reservations."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "submit",
+          "line": 41,
+          "text": "Validate and enqueue a task; completion occurs only after returning home."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "set_paused",
+          "line": 74,
+          "text": "Request operating slowdown/resume without clearing a latched fault."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "_fault",
+          "line": 79,
+          "text": "Latch a fleet-wide fault and retain reservation ownership."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "_localize",
+          "line": 89,
+          "text": "Predict world XY from commands and finite estimates, never evaluator truth."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "_messages",
+          "line": 111,
+          "text": "Apply simulation-time heartbeats and token-matching trajectory grants."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "_assign",
+          "line": 123,
+          "text": "Advance bounded candidate searches and commit only against a current plan set."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "_track",
+          "line": 171,
+          "text": "Limit world XY velocity using the payload-aware acceleration/brake envelope."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "tick",
+          "line": 190,
+          "text": "Advance one simulation tick; all reference trajectories share phase time."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "reservation_valid",
+          "line": 285,
+          "text": "Evaluate actual tracking against the phase observed before this tick."
+        }
+      ],
+      "semicolon_lines": [],
+      "function_local_imports": []
+    },
+    {
+      "path": "fleet/reservation_table.py",
+      "group": "production",
+      "sha256": "86673a26b052d55db1f1bb6b70b71973c0acb7bf5d1529f6ee0e293fe2e9131e",
+      "empty_module": false,
+      "missing_docstrings": [
+        {
+          "kind": "module",
+          "line": 1
+        },
+        {
+          "kind": "class",
+          "name": "Reservation",
+          "line": 3
+        },
+        {
+          "kind": "function_or_method",
+          "name": "__init__",
+          "line": 9
+        },
+        {
+          "kind": "function_or_method",
+          "name": "acquire",
+          "line": 10
+        },
+        {
+          "kind": "function_or_method",
+          "name": "enter",
+          "line": 15
+        },
+        {
+          "kind": "function_or_method",
+          "name": "release",
+          "line": 19
+        },
+        {
+          "kind": "function_or_method",
+          "name": "block",
+          "line": 24
+        },
+        {
+          "kind": "function_or_method",
+          "name": "valid",
+          "line": 27
+        }
+      ],
+      "single_line_docstrings": [
+        {
+          "kind": "class",
+          "name": "ReservationTable",
+          "line": 7,
+          "text": "Atomic bundles prevent hold-and-wait; tokens fence stale/duplicate messages."
+        }
+      ],
+      "semicolon_lines": [
+        9,
+        12,
+        18
+      ],
+      "function_local_imports": []
+    },
+    {
+      "path": "fleet/robot_registry.py",
+      "group": "production",
+      "sha256": "8fd713862d8ef12e44f638a3f206c20babbeb41aeff57959dbf4a46f9682c0e1",
+      "empty_module": false,
+      "missing_docstrings": [
+        {
+          "kind": "module",
+          "line": 1
+        },
+        {
+          "kind": "class",
+          "name": "RobotStatus",
+          "line": 3
+        }
+      ],
+      "single_line_docstrings": [],
+      "semicolon_lines": [],
+      "function_local_imports": []
+    },
+    {
+      "path": "fleet/task_scheduler.py",
+      "group": "production",
+      "sha256": "50dcb306fdf962d98d568fdd554a1325d42efba320fb21338d74fb66168625fc",
+      "empty_module": false,
+      "missing_docstrings": [
+        {
+          "kind": "module",
+          "line": 1
+        },
+        {
+          "kind": "class",
+          "name": "TaskScheduler",
+          "line": 2
+        },
+        {
+          "kind": "function_or_method",
+          "name": "__init__",
+          "line": 3
+        },
+        {
+          "kind": "function_or_method",
+          "name": "take",
+          "line": 7
+        }
+      ],
+      "single_line_docstrings": [],
+      "semicolon_lines": [
+        9
+      ],
+      "function_local_imports": []
+    },
+    {
+      "path": "fleet/traffic_manager.py",
+      "group": "production",
+      "sha256": "f0a237796a722a898e0edfdf110a653e2bb74e3b2f2f110602ebb956745cad4d",
+      "empty_module": false,
+      "missing_docstrings": [
+        {
+          "kind": "module",
+          "line": 1
+        },
+        {
+          "kind": "class",
+          "name": "TrafficManager",
+          "line": 3
+        },
+        {
+          "kind": "function_or_method",
+          "name": "__init__",
+          "line": 4
+        },
+        {
+          "kind": "function_or_method",
+          "name": "request",
+          "line": 6
+        },
+        {
+          "kind": "function_or_method",
+          "name": "update",
+          "line": 14
+        },
+        {
+          "kind": "function_or_method",
+          "name": "notify_wait",
+          "line": 33
+        },
+        {
+          "kind": "function_or_method",
+          "name": "release",
+          "line": 36
+        }
+      ],
+      "single_line_docstrings": [],
+      "semicolon_lines": [
+        5,
+        13,
+        18,
+        24,
+        27,
+        30,
+        35,
+        38
+      ],
+      "function_local_imports": []
+    },
+    {
+      "path": "localization/__init__.py",
+      "group": "production",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "empty_module": true,
+      "missing_docstrings": [],
+      "single_line_docstrings": [],
+      "semicolon_lines": [],
+      "function_local_imports": []
+    },
+    {
+      "path": "localization/ground_truth.py",
+      "group": "production",
+      "sha256": "77e46b2eafc33e9e251c3bec79e92b6805da8467d6eea68a92f6305efd17cf1e",
+      "empty_module": false,
+      "missing_docstrings": [
+        {
+          "kind": "module",
+          "line": 1
+        },
+        {
+          "kind": "class",
+          "name": "Pose",
+          "line": 3
+        },
+        {
+          "kind": "class",
+          "name": "GroundTruth",
+          "line": 14
+        },
+        {
+          "kind": "function_or_method",
+          "name": "update",
+          "line": 15
+        }
+      ],
+      "single_line_docstrings": [],
+      "semicolon_lines": [],
+      "function_local_imports": []
+    },
+    {
+      "path": "localization/uwb_simulator.py",
+      "group": "production",
+      "sha256": "97471569f4eb0e8291ff6101e2af3cd10cd4483227104d5a09cde43c3a709649",
+      "empty_module": false,
+      "missing_docstrings": [],
+      "single_line_docstrings": [
+        {
+          "kind": "class",
+          "name": "UWBSimulator",
+          "line": 9,
+          "text": "Known tag height; yaw explicitly comes from simulator, never UWB."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "__init__",
+          "line": 12,
+          "text": "Validate anchor geometry and initialize a seeded measurement stream."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "multilaterate",
+          "line": 33,
+          "text": "Estimate XY/uncertainty in meters from 3D ranges and known tag height."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "update",
+          "line": 51,
+          "text": "Generate/deliver noisy measurements; truth is sensor input, never a navigation correction."
+        }
+      ],
+      "semicolon_lines": [],
+      "function_local_imports": []
+    },
+    {
+      "path": "localization/validation.py",
+      "group": "production",
+      "sha256": "1b0dacc17cf9d907107dd09f9f61a192f4d4105bbc27ef66ce88f6c17b115b9f",
+      "empty_module": false,
+      "missing_docstrings": [],
+      "single_line_docstrings": [
+        {
+          "kind": "function_or_method",
+          "name": "is_finite_pose",
+          "line": 10,
+          "text": "Check finite world pose, nonnegative uncertainty and simulation timestamps."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "validate_snapshot",
+          "line": 32,
+          "text": "Reject malformed simulator snapshots before fleet/evaluator consumption."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "validate_commands",
+          "line": 43,
+          "text": "Reject nonfinite world-frame {robot: (vx, vy, yaw_rate)} commands."
+        }
+      ],
+      "semicolon_lines": [],
+      "function_local_imports": []
+    },
+    {
+      "path": "planning/__init__.py",
+      "group": "production",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "empty_module": true,
+      "missing_docstrings": [],
+      "single_line_docstrings": [],
+      "semicolon_lines": [],
+      "function_local_imports": []
+    },
+    {
+      "path": "planning/astar.py",
+      "group": "production",
+      "sha256": "b983e562358e832efcf28d6bce1c4777778d988e81f6bb6e7a16261f29698319",
+      "empty_module": false,
+      "missing_docstrings": [
+        {
+          "kind": "module",
+          "line": 1
+        },
+        {
+          "kind": "function_or_method",
+          "name": "astar",
+          "line": 2
+        }
+      ],
+      "single_line_docstrings": [],
+      "semicolon_lines": [
+        4,
+        10,
+        16
+      ],
+      "function_local_imports": []
+    },
+    {
+      "path": "planning/conflict_detector.py",
+      "group": "production",
+      "sha256": "f30f6249798f36f0aa984edcc7ce2e3e39a30e9d29043f2f8899df65a2a147a9",
+      "empty_module": false,
+      "missing_docstrings": [
+        {
+          "kind": "module",
+          "line": 1
+        },
+        {
+          "kind": "function_or_method",
+          "name": "visit",
+          "line": 4
+        }
+      ],
+      "single_line_docstrings": [
+        {
+          "kind": "function_or_method",
+          "name": "wait_cycles",
+          "line": 1,
+          "text": "Return canonical directed cycles in the wait-for graph."
+        }
+      ],
+      "semicolon_lines": [
+        6
+      ],
+      "function_local_imports": []
+    },
+    {
+      "path": "planning/graph.py",
+      "group": "production",
+      "sha256": "4ceb722f4840f527002fa5c981575208ab6469a166dd0d303b98419e6643fdcc",
+      "empty_module": false,
+      "missing_docstrings": [
+        {
+          "kind": "class",
+          "name": "Node",
+          "line": 5
+        },
+        {
+          "kind": "class",
+          "name": "Graph",
+          "line": 10
+        },
+        {
+          "kind": "function_or_method",
+          "name": "__init__",
+          "line": 11
+        },
+        {
+          "kind": "function_or_method",
+          "name": "distance",
+          "line": 22
+        },
+        {
+          "kind": "function_or_method",
+          "name": "resolve",
+          "line": 24
+        },
+        {
+          "kind": "function_or_method",
+          "name": "resources",
+          "line": 28
+        }
+      ],
+      "single_line_docstrings": [],
+      "semicolon_lines": [
+        16,
+        18,
+        23
+      ],
+      "function_local_imports": []
+    },
+    {
+      "path": "planning/timed_trajectory.py",
+      "group": "production",
+      "sha256": "0e997233f21875fadce42dc89d918149b1374052a16bbda11ee42110bcb6a20f",
+      "empty_module": false,
+      "missing_docstrings": [
+        {
+          "kind": "class",
+          "name": "Segment",
+          "line": 7
+        },
+        {
+          "kind": "class",
+          "name": "Trajectory",
+          "line": 21
+        },
+        {
+          "kind": "class",
+          "name": "TimedReservations",
+          "line": 68
+        },
+        {
+          "kind": "function_or_method",
+          "name": "point",
+          "line": 16
+        },
+        {
+          "kind": "function_or_method",
+          "name": "__init__",
+          "line": 23
+        },
+        {
+          "kind": "function_or_method",
+          "name": "at",
+          "line": 41
+        },
+        {
+          "kind": "function_or_method",
+          "name": "segment",
+          "line": 49
+        },
+        {
+          "kind": "function_or_method",
+          "name": "samples",
+          "line": 52
+        },
+        {
+          "kind": "function_or_method",
+          "name": "__init__",
+          "line": 70
+        }
+      ],
+      "single_line_docstrings": [
+        {
+          "kind": "function_or_method",
+          "name": "swept_minimum",
+          "line": 61,
+          "text": "Minimum relative distance on each interval of two polygonal trajectories."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "commit",
+          "line": 117,
+          "text": "Commit a current search result on the simulation thread only."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "reserve",
+          "line": 122,
+          "text": "Run a synchronous search for offline callers; retain the public API."
+        }
+      ],
+      "semicolon_lines": [],
+      "function_local_imports": []
+    },
+    {
+      "path": "robot/__init__.py",
+      "group": "production",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "empty_module": true,
+      "missing_docstrings": [],
+      "single_line_docstrings": [],
+      "semicolon_lines": [],
+      "function_local_imports": []
+    },
+    {
+      "path": "robot/adaptive_cruise.py",
+      "group": "production",
+      "sha256": "f7893cec5d383474729de486858c343652d4a98345e2387fd1db1e6432dd6dba",
+      "empty_module": false,
+      "missing_docstrings": [
+        {
+          "kind": "class",
+          "name": "AdaptiveCruise",
+          "line": 6
+        },
+        {
+          "kind": "function_or_method",
+          "name": "__init__",
+          "line": 7
+        },
+        {
+          "kind": "function_or_method",
+          "name": "evaluate",
+          "line": 9
+        }
+      ],
+      "single_line_docstrings": [],
+      "semicolon_lines": [
+        14,
+        21,
+        28
+      ],
+      "function_local_imports": []
+    },
+    {
+      "path": "robot/mecanum_controller.py",
+      "group": "production",
+      "sha256": "4f07d279079331f247fafe4b2970889cc3633efac5077e1d49052de923521045",
+      "empty_module": false,
+      "missing_docstrings": [
+        {
+          "kind": "module",
+          "line": 1
+        },
+        {
+          "kind": "function_or_method",
+          "name": "__init__",
+          "line": 4
+        },
+        {
+          "kind": "function_or_method",
+          "name": "wheels",
+          "line": 5
+        },
+        {
+          "kind": "function_or_method",
+          "name": "body",
+          "line": 7
+        },
+        {
+          "kind": "function_or_method",
+          "name": "world_to_body",
+          "line": 10
+        }
+      ],
+      "single_line_docstrings": [
+        {
+          "kind": "class",
+          "name": "MecanumController",
+          "line": 2,
+          "text": "X roller layout, wheel order FL FR RL RR; rad/s."
+        }
+      ],
+      "semicolon_lines": [
+        4,
+        8
+      ],
+      "function_local_imports": []
+    },
+    {
+      "path": "robot/motion_profile.py",
+      "group": "production",
+      "sha256": "abb6fbeda19ffc8af013252363f358b1c5a67fdab61da6aa84353d07311717e6",
+      "empty_module": false,
+      "missing_docstrings": [],
+      "single_line_docstrings": [
+        {
+          "kind": "function_or_method",
+          "name": "stopping_distance",
+          "line": 33,
+          "text": "Return stopping clearance in meters for nonnegative SI inputs."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "safe_speed",
+          "line": 42,
+          "text": "Inverse stopping envelope, treating the obstacle as stationary."
+        }
+      ],
+      "semicolon_lines": [],
+      "function_local_imports": []
+    },
+    {
+      "path": "robot/navigation.py",
+      "group": "production",
+      "sha256": "fccb6c114dc7dbe19eaa823b6c98852603f8a355ad3b0395fbc12900eb2af87c",
+      "empty_module": false,
+      "missing_docstrings": [
+        {
+          "kind": "module",
+          "line": 1
+        },
+        {
+          "kind": "class",
+          "name": "Navigation",
+          "line": 2
+        },
+        {
+          "kind": "function_or_method",
+          "name": "__init__",
+          "line": 3
+        },
+        {
+          "kind": "function_or_method",
+          "name": "stop",
+          "line": 4
+        },
+        {
+          "kind": "function_or_method",
+          "name": "command",
+          "line": 5
+        }
+      ],
+      "single_line_docstrings": [],
+      "semicolon_lines": [
+        3,
+        4,
+        6,
+        8,
+        9
+      ],
+      "function_local_imports": []
+    },
+    {
+      "path": "robot/robot_agent.py",
+      "group": "production",
+      "sha256": "83e0bab110ad1f5e8bfac585ed354ddeceb7b7918cfcf838266388f2ceadae35",
+      "empty_module": false,
+      "missing_docstrings": [
+        {
+          "kind": "module",
+          "line": 1
+        },
+        {
+          "kind": "class",
+          "name": "RobotAgent",
+          "line": 4
+        },
+        {
+          "kind": "function_or_method",
+          "name": "__init__",
+          "line": 5
+        },
+        {
+          "kind": "function_or_method",
+          "name": "id",
+          "line": 9
+        },
+        {
+          "kind": "function_or_method",
+          "name": "assign",
+          "line": 10
+        },
+        {
+          "kind": "function_or_method",
+          "name": "grant",
+          "line": 17
+        },
+        {
+          "kind": "function_or_method",
+          "name": "command",
+          "line": 20
+        }
+      ],
+      "single_line_docstrings": [],
+      "semicolon_lines": [
+        6,
+        7,
+        11,
+        13,
+        15,
+        16,
+        19,
+        23,
+        24,
+        25,
+        26,
+        30
+      ],
+      "function_local_imports": []
+    },
+    {
+      "path": "robot/safety_controller.py",
+      "group": "production",
+      "sha256": "39558fa2447c9587d88388405fe3e9d2ea620521c3e936d1ef7ca621bf6b878a",
+      "empty_module": false,
+      "missing_docstrings": [
+        {
+          "kind": "function_or_method",
+          "name": "circle_rect_clearance",
+          "line": 5
+        },
+        {
+          "kind": "class",
+          "name": "SafetyController",
+          "line": 8
+        },
+        {
+          "kind": "function_or_method",
+          "name": "__init__",
+          "line": 9
+        },
+        {
+          "kind": "function_or_method",
+          "name": "check",
+          "line": 10
+        }
+      ],
+      "single_line_docstrings": [],
+      "semicolon_lines": [
+        6,
+        15
+      ],
+      "function_local_imports": []
+    },
+    {
+      "path": "tools/__init__.py",
+      "group": "production",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "empty_module": true,
+      "missing_docstrings": [],
+      "single_line_docstrings": [],
+      "semicolon_lines": [],
+      "function_local_imports": []
+    },
+    {
+      "path": "tools/build_scene.py",
+      "group": "production",
+      "sha256": "11b9c396a8e7092a754c8f73f75b00451f9ceff7e83b104c416fea8f6dbc39df",
+      "empty_module": false,
+      "missing_docstrings": [
+        {
+          "kind": "function_or_method",
+          "name": "dummy",
+          "line": 20
+        },
+        {
+          "kind": "function_or_method",
+          "name": "shape",
+          "line": 22
+        }
+      ],
+      "single_line_docstrings": [
+        {
+          "kind": "function_or_method",
+          "name": "build",
+          "line": 11,
+          "text": "Build only after validating all ten homes and effective geometry configuration."
+        }
+      ],
+      "semicolon_lines": [
+        16,
+        21,
+        24,
+        26,
+        31,
+        51,
+        58,
+        67,
+        74,
+        84,
+        92,
+        95,
+        96,
+        101,
+        102,
+        110
+      ],
+      "function_local_imports": []
+    },
+    {
+      "path": "tools/capture_scene.py",
+      "group": "production",
+      "sha256": "24be3c46b7b40c5dd0740f0c7ec921cce23f8a3ce87640409a303931033382d1",
+      "empty_module": false,
+      "missing_docstrings": [
+        {
+          "kind": "function_or_method",
+          "name": "capture",
+          "line": 8
+        },
+        {
+          "kind": "function_or_method",
+          "name": "chunk",
+          "line": 15
+        }
+      ],
+      "single_line_docstrings": [],
+      "semicolon_lines": [
+        9,
+        10,
+        11,
+        12,
+        16,
+        18
+      ],
+      "function_local_imports": []
+    },
+    {
+      "path": "tools/dashboard.py",
+      "group": "production",
+      "sha256": "cfc82b7e112d5461424df8e1d55212dc7097cff552f01372f4184a4f5bb6b7d0",
+      "empty_module": false,
+      "missing_docstrings": [],
+      "single_line_docstrings": [
+        {
+          "kind": "class",
+          "name": "Dashboard",
+          "line": 29,
+          "text": "Own a bounded command queue and immutable-by-publication HTTP snapshots."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "__init__",
+          "line": 32,
+          "text": "Start a localhost server; port 0 selects an ephemeral port for tests."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "make_receipt_room",
+          "line": 130,
+          "text": "Evict an old terminal receipt under lock; retain all queued receipts."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "drain",
+          "line": 140,
+          "text": "Apply up to one queue capacity of commands on the simulation thread."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "update",
+          "line": 161,
+          "text": "Publish estimates and explicit truth overlays; never mutate fleet here."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "close",
+          "line": 188,
+          "text": "Stop and join the owned HTTP listener; do not touch other services."
+        },
+        {
+          "kind": "class",
+          "name": "Handler",
+          "line": 40,
+          "text": "Serve snapshots/assets and enqueue commands without fleet access."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "setup",
+          "line": 43,
+          "text": "Bound incomplete body reads so clients cannot strand request threads."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "reply_bytes",
+          "line": 48,
+          "text": "Send one non-cacheable response; tolerate a disconnected viewer."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "reply",
+          "line": 61,
+          "text": "Encode strict JSON; never publish NaN/Infinity as live state."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "do_GET",
+          "line": 66,
+          "text": "Serve only the state endpoint and explicit static asset whitelist."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "do_POST",
+          "line": 83,
+          "text": "Return QUEUED only after bounded enqueue; application is deferred."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "log_message",
+          "line": 122,
+          "text": "Keep polling access logs out of the runner's JSON stdout protocol."
+        }
+      ],
+      "semicolon_lines": [],
+      "function_local_imports": []
+    },
+    {
+      "path": "tools/evidence.py",
+      "group": "production",
+      "sha256": "21aa23f41ab4b348aa25aa299d54004e1f5adb0a2ccd47e60ba3778cc7d9e2d6",
+      "empty_module": false,
+      "missing_docstrings": [],
+      "single_line_docstrings": [
+        {
+          "kind": "function_or_method",
+          "name": "timestamp",
+          "line": 12,
+          "text": "Return a UTC identifier for a new evidence destination."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "default_report_path",
+          "line": 17,
+          "text": "Choose a unique default name without touching historical reports."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "write_json_new",
+          "line": 22,
+          "text": "Write strict JSON exclusively; raise FileExistsError instead of replacing evidence."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "write_text_new",
+          "line": 30,
+          "text": "Write a new UTF-8 document without replacing an existing report."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "load_records",
+          "line": 37,
+          "text": "Load a nonempty accepted suite; require successful process exit codes."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "require_cases",
+          "line": 56,
+          "text": "Reject missing, extra or duplicate expected scenario/seed evidence."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "validate_junit",
+          "line": 63,
+          "text": "Require executed passing tests; runtime checks remain active under python -O."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "require_scene_checks",
+          "line": 73,
+          "text": "Require saved bridge identity, idle behavior and watchdog evidence together."
+        }
+      ],
+      "semicolon_lines": [],
+      "function_local_imports": []
+    },
+    {
+      "path": "tools/report_parallel_results.py",
+      "group": "production",
+      "sha256": "5045d092491f33c136852fa2856e966417fe4d8c616a0872c485861a27ec3202",
+      "empty_module": false,
+      "missing_docstrings": [],
+      "single_line_docstrings": [
+        {
+          "kind": "function_or_method",
+          "name": "validate_interactive",
+          "line": 18,
+          "text": "Require real CoppeliaSim interactive receipts, resume and safe task completion."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "main",
+          "line": 31,
+          "text": "Validate inputs before creating output; never rewrite historical acceptance files."
+        }
+      ],
+      "semicolon_lines": [],
+      "function_local_imports": []
+    },
+    {
+      "path": "tools/report_results.py",
+      "group": "production",
+      "sha256": "7d785d9c7711fa3779ce3af64661f59bfc1ebfdb9dff13264e6ed73261656bb7",
+      "empty_module": false,
+      "missing_docstrings": [
+        {
+          "kind": "function_or_method",
+          "name": "read",
+          "line": 24
+        }
+      ],
+      "single_line_docstrings": [
+        {
+          "kind": "function_or_method",
+          "name": "main",
+          "line": 13,
+          "text": "Summarize the historical atomic matrix into a new output directory."
+        }
+      ],
+      "semicolon_lines": [],
+      "function_local_imports": []
+    },
+    {
+      "path": "tools/run_logger.py",
+      "group": "production",
+      "sha256": "ae0e130079eec41aeb8ceeb6083f3ac29b15c606467f24dee3e9170a97be737c",
+      "empty_module": false,
+      "missing_docstrings": [
+        {
+          "kind": "class",
+          "name": "RunLogger",
+          "line": 13
+        },
+        {
+          "kind": "function_or_method",
+          "name": "__init__",
+          "line": 15
+        }
+      ],
+      "single_line_docstrings": [
+        {
+          "kind": "function_or_method",
+          "name": "event",
+          "line": 60,
+          "text": "Append one simulation-time event; flush for crash investigation."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "observe",
+          "line": 66,
+          "text": "Evaluate actual poses independently of noisy navigation estimates."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "finish",
+          "line": 136,
+          "text": "Close streams and save final task, collision and acceptance evidence."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "close",
+          "line": 171,
+          "text": "Close owned streams, including when startup/runtime logging fails."
+        }
+      ],
+      "semicolon_lines": [],
+      "function_local_imports": []
+    },
+    {
+      "path": "tools/run_suite.py",
+      "group": "production",
+      "sha256": "01bce6391fee809224259f3bdc275fc58dae8c3fe994464cc638909c6ea9d348",
+      "empty_module": false,
+      "missing_docstrings": [],
+      "single_line_docstrings": [
+        {
+          "kind": "function_or_method",
+          "name": "main",
+          "line": 21,
+          "text": "Run the selected matrix; fail if a process fails even if its JSON says accepted."
+        }
+      ],
+      "semicolon_lines": [],
+      "function_local_imports": []
+    },
+    {
+      "path": "tools/update_scene.py",
+      "group": "production",
+      "sha256": "ef3c9a2c885db9e220889a5534736ef51c44b3d27fe49cc7ee7a11c0efee1f67",
+      "empty_module": false,
+      "missing_docstrings": [],
+      "single_line_docstrings": [
+        {
+          "kind": "function_or_method",
+          "name": "main",
+          "line": 42,
+          "text": "Accept the established positional port and an explicit --port alias."
+        }
+      ],
+      "semicolon_lines": [],
+      "function_local_imports": []
+    },
+    {
+      "path": "tools/validate_interactive.py",
+      "group": "production",
+      "sha256": "0d8936c29e9dbce7dc07954c6dc0bfd279a35600c8e91bba4ad8c14f82be4cb5",
+      "empty_module": false,
+      "missing_docstrings": [],
+      "single_line_docstrings": [
+        {
+          "kind": "function_or_method",
+          "name": "main",
+          "line": 18,
+          "text": "Exercise queued HTTP tasks and operating pause/resume on an owned child."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "state",
+          "line": 33,
+          "text": "Read the current localhost snapshot with a wall-clock socket timeout."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "post",
+          "line": 38,
+          "text": "Enqueue one JSON command; HTTP 202 does not mean task completion."
+        }
+      ],
+      "semicolon_lines": [],
+      "function_local_imports": []
+    },
+    {
+      "path": "tools/validate_scene.py",
+      "group": "production",
+      "sha256": "0041ad604ac36bb96dc863ece7ef70975c730d72ca2fb1d811b9edda576f25c5",
+      "empty_module": false,
+      "missing_docstrings": [],
+      "single_line_docstrings": [
+        {
+          "kind": "function_or_method",
+          "name": "validate_scene",
+          "line": 19,
+          "text": "Verify actual saved code before starting; never accept a source mismatch."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "main",
+          "line": 67,
+          "text": "Run validation with an exclusive, uniquely named report destination."
+        }
+      ],
+      "semicolon_lines": [],
+      "function_local_imports": []
+    },
+    {
+      "path": "tools/with_sim.py",
+      "group": "production",
+      "sha256": "9bcd6b4bb21538e675cec0b5e8810c40d72efd52b4afe65267ebd100bae19800",
+      "empty_module": false,
+      "missing_docstrings": [],
+      "single_line_docstrings": [
+        {
+          "kind": "function_or_method",
+          "name": "validate_launch",
+          "line": 18,
+          "text": "Reject a missing executable or occupied port without touching other processes."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "stop_owned_simulator",
+          "line": 32,
+          "text": "Terminate/reap the recorded process group; never search for arbitrary listeners."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "main",
+          "line": 54,
+          "text": "Run a command after the simulator RPC listener becomes available."
+        }
+      ],
+      "semicolon_lines": [],
+      "function_local_imports": []
+    },
+    {
+      "path": "tests/test_core.py",
+      "group": "tests",
+      "sha256": "912adca5db7d9283f8a2eb57ac4a1acf71821ef59f1ce806b1fa6b2ece933f25",
+      "empty_module": false,
+      "missing_docstrings": [
+        {
+          "kind": "module",
+          "line": 1
+        },
+        {
+          "kind": "function_or_method",
+          "name": "world",
+          "line": 14
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_shortest_path_and_unreachable",
+          "line": 15
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_atomic_headon_and_stale_release",
+          "line": 18
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_timeout_keeps_lock",
+          "line": 24
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_fifo_no_starvation",
+          "line": 29
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_deadlock_detection_and_atomic_prevention",
+          "line": 36
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_mecanum_roundtrip",
+          "line": 41
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_multilateration_exact_and_dropout",
+          "line": 43
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_transport_delay_loss_duplicates",
+          "line": 49
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_parking_outside_conflict_zones_and_paths_clear",
+          "line": 53
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_safety_stale_and_braking",
+          "line": 65
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_announced_exit_blocked_does_not_grant",
+          "line": 73
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_delayed_grant_cannot_start_another_task",
+          "line": 78
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_late_wait_cannot_reactivate_completed_agent",
+          "line": 83
+        },
+        {
+          "kind": "class",
+          "name": "Logger",
+          "line": 85
+        },
+        {
+          "kind": "function_or_method",
+          "name": "event",
+          "line": 86
+        }
+      ],
+      "single_line_docstrings": [],
+      "semicolon_lines": [
+        16,
+        19,
+        22,
+        23,
+        26,
+        27,
+        28,
+        34,
+        38,
+        39,
+        42,
+        47,
+        48,
+        50,
+        51,
+        52,
+        62,
+        68,
+        74,
+        75,
+        77,
+        80,
+        81,
+        87,
+        88,
+        89,
+        90
+      ],
+      "function_local_imports": [
+        {
+          "function": "test_parking_outside_conflict_zones_and_paths_clear",
+          "line": 54
+        },
+        {
+          "function": "test_safety_stale_and_braking",
+          "line": 66
+        },
+        {
+          "function": "test_safety_stale_and_braking",
+          "line": 67
+        },
+        {
+          "function": "test_delayed_grant_cannot_start_another_task",
+          "line": 79
+        },
+        {
+          "function": "test_late_wait_cannot_reactivate_completed_agent",
+          "line": 84
+        }
+      ]
+    },
+    {
+      "path": "tests/test_dashboard_routes.py",
+      "group": "tests",
+      "sha256": "f48b97eaf0ac45169dffa206a819d4991a3fbbe4506a43a9b2ca9b211be52ac6",
+      "empty_module": false,
+      "missing_docstrings": [
+        {
+          "kind": "function_or_method",
+          "name": "test_explicit_assets_have_correct_mime",
+          "line": 40
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_assets_do_not_expose_arbitrary_files",
+          "line": 49
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_invalid_or_oversized_json_is_rejected_before_queue",
+          "line": 54
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_content_type_and_pause_boolean_are_authoritative",
+          "line": 59
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_queue_boundary_returns_429_and_preserves_queued_receipts",
+          "line": 65
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_terminal_receipt_evicted_but_pending_receipts_retained",
+          "line": 74
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_invalid_task_is_queued_then_rejected_on_simulation_thread",
+          "line": 83
+        },
+        {
+          "kind": "function_or_method",
+          "name": "reject",
+          "line": 87
+        }
+      ],
+      "single_line_docstrings": [
+        {
+          "kind": "function_or_method",
+          "name": "dashboard",
+          "line": 14,
+          "text": "Start an isolated listener; do not create or advance a simulator."
+        },
+        {
+          "kind": "function_or_method",
+          "name": "request",
+          "line": 24,
+          "text": "Return HTTP status/content type/body, including error responses."
+        }
+      ],
+      "semicolon_lines": [],
+      "function_local_imports": []
+    },
+    {
+      "path": "tests/test_engineering_rules.py",
+      "group": "tests",
+      "sha256": "68fe786d609b40065fda207dbab30a612a0c75c4dd3b473b82e68fa7866262d8",
+      "empty_module": false,
+      "missing_docstrings": [
+        {
+          "kind": "function_or_method",
+          "name": "test_shipped_scenarios_validate_before_side_effects",
+          "line": 43
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_invalid_effective_numeric_config",
+          "line": 52
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_invalid_force_profile_is_rejected",
+          "line": 60
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_partial_motion_override_is_rejected_not_defaulted",
+          "line": 67
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_strict_json_rejects_nonfinite_literals",
+          "line": 75
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_localization_configuration_rejects_invalid_values",
+          "line": 83
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_nonfinite_estimate_faults_without_truth_repair",
+          "line": 91
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_duplicate_task_rejected_before_adapter_creation",
+          "line": 118
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_startup_error_closes_adapter_and_preserves_primary",
+          "line": 131
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_logger_constructor_closes_streams_on_manifest_failure",
+          "line": 143
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_snapshot_or_command_nan_never_reaches_adapter",
+          "line": 158
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_planning_candidates_are_bounded_per_tick",
+          "line": 166
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_suspended_search_restarts_after_reservation_set_change",
+          "line": 186
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_geometry_uses_configured_warehouse_dimensions",
+          "line": 203
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_reports_are_exclusive_and_reject_nonfinite",
+          "line": 207
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_suite_evidence_requires_runs_successful_exit_and_case_matrix",
+          "line": 219
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_scene_and_junit_acceptance_do_not_use_optimized_away_assertions",
+          "line": 231
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_launcher_rejects_missing_executable_and_occupied_port",
+          "line": 243
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_launcher_cleanup_uses_only_owned_group",
+          "line": 257
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_finalization_errors_still_close_dashboard",
+          "line": 270
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_scene_updater_changes_code_only",
+          "line": 289
+        },
+        {
+          "kind": "function_or_method",
+          "name": "corrupted_measurement",
+          "line": 105
+        },
+        {
+          "kind": "function_or_method",
+          "name": "track_open",
+          "line": 147
+        },
+        {
+          "kind": "function_or_method",
+          "name": "search",
+          "line": 172
+        },
+        {
+          "kind": "function_or_method",
+          "name": "search",
+          "line": 192
+        },
+        {
+          "kind": "function_or_method",
+          "name": "kill_group",
+          "line": 260
+        }
+      ],
+      "single_line_docstrings": [
+        {
+          "kind": "function_or_method",
+          "name": "setup_data",
+          "line": 33,
+          "text": "Load fresh copies so validation probes cannot mutate another test's settings."
+        }
+      ],
+      "semicolon_lines": [],
+      "function_local_imports": []
+    },
+    {
+      "path": "tests/test_parallel.py",
+      "group": "tests",
+      "sha256": "f388d669b7187866c963478a541e0841a192f0c91c85b6fc9b1519659258cc52",
+      "empty_module": false,
+      "missing_docstrings": [
+        {
+          "kind": "module",
+          "line": 1
+        },
+        {
+          "kind": "class",
+          "name": "Log",
+          "line": 23
+        },
+        {
+          "kind": "function_or_method",
+          "name": "make_fleet",
+          "line": 28
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_payload_limits_and_stopping_inverse",
+          "line": 38
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_swept_check_catches_between_sample_head_on",
+          "line": 50
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_quintic_endpoints_and_monotonicity",
+          "line": 57
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_acc_responds_to_gap_age_and_payload",
+          "line": 64
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_parallel_missions_are_concurrent_and_clear",
+          "line": 79
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_pause_resume_and_emergency_brake_are_not_instant",
+          "line": 98
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_live_task_validation_and_queue",
+          "line": 124
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_missing_telemetry_faults_and_latches",
+          "line": 132
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_dashboard_queue_applied_only_on_simulation_thread",
+          "line": 142
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_dashboard_jobs_can_be_added_after_initial_jobs_finish",
+          "line": 162
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_localization_loss_and_excess_uncertainty_latch_fault",
+          "line": 182
+        },
+        {
+          "kind": "function_or_method",
+          "name": "test_following_stationary_leader_at_two_mps_keeps_braking_margin",
+          "line": 193
+        },
+        {
+          "kind": "function_or_method",
+          "name": "__init__",
+          "line": 24
+        },
+        {
+          "kind": "function_or_method",
+          "name": "event",
+          "line": 25
+        }
+      ],
+      "single_line_docstrings": [],
+      "semicolon_lines": [
+        31,
+        39,
+        40,
+        65,
+        67,
+        80,
+        82,
+        101,
+        106,
+        110,
+        114,
+        116,
+        117,
+        119,
+        125,
+        133,
+        135,
+        143,
+        151,
+        153,
+        164,
+        168,
+        175,
+        189,
+        194
+      ],
+      "function_local_imports": []
+    }
+  ],
+  "other_source_inventory": [
+    {
+      "path": "dashboard/app.js",
+      "sha256": "b8732da3a9599f6b41fff976ea7554ac5a84d9dd9bffd78024b39f95ad8bfa50"
+    },
+    {
+      "path": "dashboard/index.html",
+      "sha256": "7c78c452751722f4d3c10871b8734ef07148039956ec6877580aaaff0869fbbb"
+    },
+    {
+      "path": "dashboard/styles.css",
+      "sha256": "5474f8a3efb3536d77a42e01a2a5c7999e7035c6c84bddeef56685d4a7f656a4"
+    },
+    {
+      "path": "open_project.sh",
+      "sha256": "feac57bd7163771b462139eca1ae1782e5c26ebc54eb34f7c1e75f6153389bb8"
+    },
+    {
+      "path": "run_demo.sh",
+      "sha256": "d05388ce05854ace20626588d7a654606c7ee33ae075ce3b0bf835d5191b71c2"
+    },
+    {
+      "path": "setup.sh",
+      "sha256": "98220d90e34fdc75c6694aed1e7aed02d422a5e7c974ceb1039caae415f22141"
+    },
+    {
+      "path": "simulation/scripts/fleet_bridge.lua",
+      "sha256": "6970bb867edaa0b74731812641437ec1983a397da15f9d8c7389f7d16aa0df40"
+    },
+    {
+      "path": "tests/dashboard_logic_test.js",
+      "sha256": "d9618c4049c4ba50da9a1cf82a33447a82faa40f48cc146284af7a6a69f5a7d8"
+    }
+  ],
+  "limits": [
+    "AST missing-docstring counts are inventory, not a complete semantic compliance score.",
+    "Single-line docstrings are review candidates, not automatically violations.",
+    "Empty __init__.py files excluded from module header denominator.",
+    "Conventional math symbols, public APIs, JSON fields and simulator callbacks are not automatically naming violations.",
+    "Prior passing runtime tests do not establish naming, comments or documentation compliance.",
+    "No claim of full functional or hardware safety audit."
+  ]
+}
