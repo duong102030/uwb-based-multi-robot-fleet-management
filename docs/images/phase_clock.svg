@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="560" viewBox="0 0 1000 560" role="img" aria-labelledby="title">
-<title id="title">Phase clock: cả đội tiến theo cùng hệ số ρ</title>
-<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="context-stroke"/></marker></defs>
-<rect width="1000" height="560" rx="16" fill="#f6f9fc"/>
-<g font-family="DejaVu Sans, Arial, sans-serif">
-<text x="32" y="44" font-size="25" fill="#183247" text-anchor="start">Phase clock: cả đội tiến theo cùng hệ số ρ</text>
-<line x1="100" y1="400" x2="870" y2="400" stroke="#237baf" stroke-width="3" marker-end="url(#arrow)"/><line x1="100" y1="400" x2="100" y2="110" stroke="#237baf" stroke-width="3" marker-end="url(#arrow)"/><text x="740" y="440" font-size="18" fill="#183247" text-anchor="start">Simulation time t</text><text x="115" y="100" font-size="18" fill="#183247" text-anchor="start">Phase τ</text><line x1="100" y1="400" x2="800" y2="160" stroke="#237baf" stroke-width="4"/><text x="80" y="480" font-size="20" fill="#183247" text-anchor="start">ρ = 1 → 4 s simulation tiến 4 s phase</text><line x1="100" y1="400" x2="800" y2="280.0" stroke="#168671" stroke-width="4"/><text x="80" y="515" font-size="20" fill="#183247" text-anchor="start">ρ = 0,5 → 4 s simulation tiến 2 s phase</text><text x="805" y="165" font-size="18" fill="#183247" text-anchor="start">4</text><text x="805" y="285" font-size="18" fill="#183247" text-anchor="start">2</text><text x="795" y="425" font-size="17" fill="#183247" text-anchor="start">4 s</text><text x="410" y="140" font-size="26" fill="#183247" text-anchor="start">Δτ = ρ Δt</text>
-</g></svg>
